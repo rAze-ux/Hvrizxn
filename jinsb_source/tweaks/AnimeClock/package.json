@@ -1,10 +1,10 @@
-﻿{
+{
   "id": "hvrizxn.animeclock",
   "name": "Anime Clock",
   "version": "3.0.0",
   "author": "rAze-ux",
   "section": "Clock",
-  "description": "Аниме-часы на локскрине (base64 GIF, без лагов)",
+  "description": "Аниме-часы на локскрине (base64 GIF)",
   "prefs": [
     { "key": "enabled", "title": "Enable", "kind": "switch", "default": true },
     { "key": "hideSystem", "title": "Hide System Clock & Date", "kind": "switch", "default": true },

@@ -1,0 +1,10 @@
+{
+ "id": "hvrizxn.iconbounce",
+ "name": "Icon Bounce",
+ "version": "1.0.0",
+ "author": "rAze-ux",
+ "description": "Отскакивающие иконки",
+ "section": "Effects",
+ "prefs": [],
+ "script": "// @name Icon Bounce\n// @id hvrizxn.iconbounce\n// @version 1.0.0\n// @author rAze-ux\n\ntry {\n  let idx = 0;\n  hook(\"SBIconView\", \"layoutSubviews\", (self, orig) => {\n    orig();\n    try {\n      const phase = ((idx++ * 0.137) + 0.11) % 1;\n      const bounce = 0.62 + 0.28 * phase;\n      const wiggle = 0.38 + 0.20 * phase;\n      self.layer().setTransform_([1, 0, 0, 0, 0, bounce, wiggle * 0.02, 0, 0, 0, 1, 0, 0, 0, 0, 1]);\n    } catch (e) {}\n  });\n} catch (e) {\n  log(\"IconBounce error: \" + e);\n}"
+}

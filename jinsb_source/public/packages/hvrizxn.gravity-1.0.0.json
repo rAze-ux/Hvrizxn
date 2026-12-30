@@ -1,0 +1,10 @@
+{
+ "id": "hvrizxn.gravity",
+ "name": "Gravity Effect",
+ "version": "1.0.0",
+ "author": "rAze-ux",
+ "description": "Эффект гравитации",
+ "section": "Effects",
+ "prefs": [],
+ "script": "// @name Gravity Effect\n// @id hvrizxn.gravity\n// @version 1.0.0\n// @author rAze-ux\n\ntry {\n  let animator = null;\n  hook(\"SBIconListView\", \"didMoveToWindow\", (self, orig) => {\n    orig();\n    try {\n      animator = cls(\"UIDynamicAnimator\").alloc().initWithReferenceView_(self);\n      const gravity = cls(\"UIGravityBehavior\").alloc().initWithItems_(views(\"SBIconView\"));\n      gravity.setMagnitude_(1.0);\n      gravity.setGravityDirection_([0, 1]);\n      animator.addBehavior_(gravity);\n    } catch (e) {}\n  });\n} catch (e) {\n  log(\"Gravity error: \" + e);\n}"
+}

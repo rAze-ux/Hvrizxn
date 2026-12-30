@@ -1,0 +1,10 @@
+{
+ "id": "hvrizxn.statusbar",
+ "name": "Status Bar Color",
+ "version": "1.0.0",
+ "author": "rAze-ux",
+ "description": "Цвет статус-бара",
+ "section": "Status Bar",
+ "prefs": [],
+ "script": "// @name Status Bar Color\n// @id hvrizxn.statusbar\n// @version 1.0.0\n// @author rAze-ux\n\ntry {\n  hook(\"STUIStatusBar\", \"layoutSubviews\", (self, orig) => {\n    orig();\n    try {\n      self.setTintColor_([1, 1, 1, 1]);\n    } catch (e) {}\n  });\n} catch (e) {\n  log(\"StatusBar error: \" + e);\n}"
+}
