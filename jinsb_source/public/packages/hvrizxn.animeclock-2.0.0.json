@@ -1,0 +1,45 @@
+{
+ "id": "hvrizxn.animeclock",
+ "name": "Anime Clock",
+ "version": "2.0.0",
+ "author": "rAze-ux",
+ "description": "AniTime/FlexClock аниме-цифры на экране блокировки",
+ "section": "Clock",
+ "prefs": [
+  {
+   "key": "enabled",
+   "title": "Enable",
+   "kind": "switch",
+   "default": true
+  },
+  {
+   "key": "showDate",
+   "title": "Show Date",
+   "kind": "switch",
+   "default": true
+  },
+  {
+   "key": "use24h",
+   "title": "24-Hour Clock",
+   "kind": "switch",
+   "default": true
+  },
+  {
+   "key": "digitSize",
+   "title": "Digit Size",
+   "kind": "slider",
+   "default": 68,
+   "min": 40,
+   "max": 120
+  },
+  {
+   "key": "posY",
+   "title": "Position Y",
+   "kind": "slider",
+   "default": 170,
+   "min": 40,
+   "max": 420
+  }
+ ],
+ "script": "// @name Anime Clock\n// @id hvrizxn.animeclock\n// @version 2.0.0\n// @author rAze-ux\n\n(() => {\n  function getPref(key, def) {\n    try { if (typeof pref === \"function\") { const v = pref(key); if (v !== undefined && v !== null) return v; } } catch (e) {}\n    return def;\n  }\n\n  if (!getPref(\"enabled\", true)) return;\n  if (typeof device === \"undefined\") return;\n\n  const showDate = !!getPref(\"showDate\", true);\n  const use24h = !!getPref(\"use24h\", true);\n  const digitSize = Number(getPref(\"digitSize\", 68)) || 68;\n  const posY = Number(getPref(\"posY\", 170)) || 170;\n\n  const BASES_ANIMATED = [\n    \"https://cdn.jsdelivr.net/gh/tr3tol/FlexClock@main/layout/Library/Application%20Support/FlexClock/Packs/Anime.flexpack/animated\",\n    \"https://raw.githubusercontent.com/tr3tol/FlexClock/main/layout/Library/Application%20Support/FlexClock/Packs/Anime.flexpack/animated\"\n  ];\n  const BASES_STATIC = [\n    \"https://cdn.jsdelivr.net/gh/tr3tol/FlexClock@main/layout/Library/Application%20Support/FlexClock/Packs/Anime.flexpack/static\",\n    \"https://raw.githubusercontent.com/tr3tol/FlexClock/main/layout/Library/Application%20Support/FlexClock/Packs/Anime.flexpack/static\"\n  ];\n\n  const images = {};\n  const failed = {};\n  const loadQueue = [];\n  let loading = false;\n  const TAG = 0x414E494D;\n\n  function tryLoadURL(urlStr) {\n    try {\n      const url = cls(\"NSURL\").URLWithString_(urlStr);\n      if (!url) return null;\n      const data = cls(\"NSData\").dataWithContentsOfURL_(url);\n      if (!data) return null;\n      const img = cls(\"UIImage\").imageWithData_(data);\n      return img || null;\n    } catch (e) { return null; }\n  }\n\n  function loadCharNow(ch) {\n    if (images[ch] || failed[ch]) return images[ch] || null;\n    const extA = (ch === \":\") ? \"colon.gif\" : (ch + \".gif\");\n    const extS = (ch === \":\") ? \"colon.png\" : (ch + \".png\");\n\n    for (let i = 0; i < BASES_ANIMATED.length; i++) {\n      const img = tryLoadURL(BASES_ANIMATED[i] + \"/\" + extA);\n      if (img) { images[ch] = img; return img; }\n    }\n    for (let i = 0; i < BASES_STATIC.length; i++) {\n      const img = tryLoadURL(BASES_STATIC[i] + \"/\" + extS);\n      if (img) { images[ch] = img; return img; }\n    }\n    failed[ch] = true;\n    return null;\n  }\n\n  function enqueueLoad(ch) {\n    if (images[ch] || failed[ch]) return;\n    if (loadQueue.indexOf(ch) >= 0) return;\n    loadQueue.push(ch);\n    pumpQueue();\n  }\n\n  function pumpQueue() {\n    if (loading || loadQueue.length === 0) return;\n    loading = true;\n    const ch = loadQueue.shift();\n    setTimeout(() => {\n      try { loadCharNow(ch); } catch (e) { log(\"AnimeClock load err: \" + e); }\n      loading = false;\n      pumpQueue();\n    }, 120);\n  }\n\n  function getLockParent() {\n    try {\n      const dvs = views(\"SBFLockScreenDateView\");\n      if (dvs && dvs.length) {\n        const dv = dvs[0];\n        try { dv.setAlpha_(0); } catch (e) {}\n        const sup = dv.superview ? dv.superview() : null;\n        if (sup) return sup;\n      }\n      const pViews = views(\"CSProminentTimeView\");\n      if (pViews && pViews.length) {\n        const pv = pViews[0];\n        try { pv.setHidden_(true); } catch (e) {}\n        const sup2 = pv.superview ? pv.superview() : null;\n        if (sup2) return sup2;\n      }\n      const wins = views(\"SBCoverSheetWindow\");\n      if (wins && wins.length) return wins[0];\n    } catch (e) {}\n    return null;\n  }\n\n  let container = null;\n  let dateLabel = null;\n  let colonView = null;\n  const digitViews = [null, null, null, null];\n\n  function applyLayout() {\n    if (!container) return;\n    const cx = device.width / 2;\n    const gap = Math.round(digitSize * 0.08);\n    const colonW = Math.round(digitSize * 0.35);\n    const totalW = 4 * digitSize + 2 * gap + colonW + 2 * gap;\n    let x = cx - totalW / 2;\n\n    for (let i = 0; i < 4; i++) {\n      if (!digitViews[i]) continue;\n      digitViews[i].setFrame_([x, posY, digitSize, digitSize]);\n      x += digitSize + gap;\n      if (i === 1) {\n        if (colonView) colonView.setFrame_([x, posY, colonW, digitSize]);\n        x += colonW + gap;\n      }\n    }\n    if (dateLabel) {\n      dateLabel.setFrame_([cx - 160, posY - Math.round(digitSize * 0.55), 320, 30]);\n    }\n  }\n\n  function createContainer(parent) {\n    if (!parent) return;\n    try {\n      const old = parent.viewWithTag_(TAG);\n      if (old) old.removeFromSuperview();\n    } catch (e) {}\n\n    container = cls(\"UIView\").alloc().initWithFrame_([0, 0, device.width, device.height]);\n    container.setTag_(TAG);\n    container.setBackgroundColor_(cls(\"UIColor\").clearColor());\n    container.setUserInteractionEnabled_(false);\n\n    if (showDate) {\n      dateLabel = cls(\"UILabel\").alloc().init();\n      dateLabel.setBackgroundColor_(cls(\"UIColor\").clearColor());\n      dateLabel.setTextColor_(cls(\"UIColor\").whiteColor());\n      dateLabel.setTextAlignment_(1);\n      dateLabel.setFont_(cls(\"UIFont\").boldSystemFontOfSize_(18));\n      container.addSubview_(dateLabel);\n    }\n\n    for (let i = 0; i < 4; i++) {\n      digitViews[i] = cls(\"UIImageView\").alloc().init();\n      digitViews[i].setBackgroundColor_(cls(\"UIColor\").clearColor());\n      container.addSubview_(digitViews[i]);\n    }\n\n    colonView = cls(\"UIImageView\").alloc().init();\n    colonView.setBackgroundColor_(cls(\"UIColor\").clearColor());\n    container.addSubview_(colonView);\n\n    parent.addSubview_(container);\n    applyLayout();\n  }\n\n  function updateTime() {\n    const parent = getLockParent();\n    if (!parent) return;\n\n    if (!container || !parent.viewWithTag_(TAG)) {\n      createContainer(parent);\n    }\n\n    const now = new Date();\n    let h = now.getHours();\n    if (!use24h) h = h % 12 || 12;\n    const hh = String(h).padStart(2, \"0\");\n    const mm = String(now.getMinutes()).padStart(2, \"0\");\n    const chars = [hh[0], hh[1], mm[0], mm[1]];\n\n    for (let i = 0; i < 4; i++) {\n      const ch = chars[i];\n      if (!images[ch]) enqueueLoad(ch);\n      if (images[ch] && digitViews[i]) digitViews[i].setImage_(images[ch]);\n    }\n    if (!images[\":\"]) enqueueLoad(\":\");\n    if (images[\":\"] && colonView) {\n      colonView.setImage_(images[\":\"]);\n      colonView.setAlpha_((now.getSeconds() % 2 === 0) ? 1.0 : 0.2);\n    }\n\n    if (dateLabel && showDate) {\n      const days = [\"Sunday\",\"Monday\",\"Tuesday\",\"Wednesday\",\"Thursday\",\"Friday\",\"Saturday\"];\n      const months = [\"January\",\"February\",\"March\",\"April\",\"May\",\"June\",\"July\",\"August\",\"September\",\"October\",\"November\",\"December\"];\n      dateLabel.setText_(days[now.getDay()] + \", \" + now.getDate() + \". \" + months[now.getMonth()]);\n    }\n  }\n\n  updateTime();\n  setInterval(updateTime, 500);\n})();"
+}
