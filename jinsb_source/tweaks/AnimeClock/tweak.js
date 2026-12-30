@@ -1,6 +1,6 @@
 // @name Anime Clock
 // @id hvrizxn.animeclock
-// @version 1.0.1
+// @version 1.0.2
 // @author rAze-ux
 
 (() => {
@@ -14,17 +14,6 @@
     return def;
   }
 
-  function callMethod(obj, names, args) {
-    if (!obj) return null;
-    for (let i = 0; i < names.length; i++) {
-      try {
-        const fn = obj[names[i]];
-        if (typeof fn === "function") return fn.apply(obj, args);
-      } catch (e) {}
-    }
-    return null;
-  }
-
   const enabled = !!getPref("enabled", true);
   if (!enabled) return;
 
@@ -35,6 +24,7 @@
   const glyph = String(getPref("glyph", "(◕‿◕✿)"));
   const imageURL = String(getPref("imageURL", ""));
   const showSeconds = !!getPref("showSeconds", true);
+  const showDate = !!getPref("showDate", true);
 
   function hexToRgb(hex) {
     const h = hex.replace("#", "");
@@ -46,11 +36,7 @@
   }
 
   const rgb = hexToRgb(tintHex);
-  const color = callMethod(
-    cls("UIColor"),
-    ["colorWithRedGreenBlueAlpha", "colorWithRed_green_blue_alpha_", "colorWithRed:green:blue:alpha:"],
-    [rgb.r, rgb.g, rgb.b, 1.0]
-  );
+  const color = cls("UIColor").colorWithRed_green_blue_alpha_(rgb.r, rgb.g, rgb.b, 1.0);
 
   function getMainWindow() {
     try {
@@ -65,82 +51,105 @@
 
   function removeIfExists(win, tag) {
     try {
-      const old = win.viewWithTag(tag);
+      const old = win.viewWithTag_(tag);
       if (old) old.removeFromSuperview();
     } catch (e) {}
   }
 
   let label = null;
   let glyphLabel = null;
+  let dateLabel = null;
   let bgView = null;
 
   function setupViews(win) {
     removeIfExists(win, 987654);
     removeIfExists(win, 987655);
     removeIfExists(win, 987656);
+    removeIfExists(win, 987657);
 
-    // Фоновая картинка (если указан URL)
     if (imageURL && imageURL.indexOf("http") === 0) {
       try {
-        const url = cls("NSURL").URLWithString(imageURL);
-        const data = url ? cls("NSData").dataWithContentsOfURL(url) : null;
-        const img = data ? cls("UIImage").imageWithData(data) : null;
+        const url = cls("NSURL").URLWithString_(imageURL);
+        const data = url ? cls("NSData").dataWithContentsOfURL_(url) : null;
+        const img = data ? cls("UIImage").imageWithData_(data) : null;
         if (img) {
           bgView = cls("UIImageView").alloc().init();
-          bgView.setImage(img);
-          bgView.setFrame([posX - 80, posY - 100, 160, 160]);
-          bgView.setAlpha(0.35);
-          bgView.setTag(987655);
-          win.addSubview(bgView);
+          bgView.setImage_(img);
+          bgView.setFrame_([posX - 80, posY - 100, 160, 160]);
+          bgView.setAlpha_(0.35);
+          bgView.setTag_(987655);
+          win.addSubview_(bgView);
         }
       } catch (e) { log("AnimeClock image err: " + e); }
     }
 
-    // Часы
     label = cls("UILabel").alloc().init();
-    label.setFrame([posX - 180, posY - fontSize * 0.7, 360, fontSize * 1.4]);
-    label.setTextAlignment(1);
-    label.setBackgroundColor(cls("UIColor").clearColor());
-    if (color) label.setTextColor(color);
-    label.setTag(987654);
+    label.setFrame_([posX - 180, posY - fontSize * 0.7, 360, fontSize * 1.4]);
+    label.setTextAlignment_(1);
+    label.setBackgroundColor_(cls("UIColor").clearColor());
+    if (color) label.setTextColor_(color);
+    label.setTag_(987654);
 
-    let font = callMethod(cls("UIFont"), ["fontWithNameSize", "fontWithName_size_", "fontWithName:size:"], ["Chalkduster", fontSize]);
+    let font = null;
+    try {
+      font = cls("UIFont").fontWithName_size_("Chalkduster", fontSize);
+    } catch (e) {}
     if (!font) {
-      font = callMethod(cls("UIFont"), ["boldSystemFontOfSize", "boldSystemFontOfSize_", "boldSystemFontOfSize:"], [fontSize]);
+      try { font = cls("UIFont").boldSystemFontOfSize_(fontSize); } catch (e) {}
     }
-    if (font) label.setFont(font);
+    if (font) label.setFont_(font);
 
     try {
       const layer = label.layer();
       if (layer && color) {
-        layer.setShadowColor(color.CGColor());
-        layer.setShadowOpacity(0.9);
-        layer.setShadowRadius(8);
-        layer.setShadowOffset([0, 0]);
+        layer.setShadowColor_(color.CGColor());
+        layer.setShadowOpacity_(0.9);
+        layer.setShadowRadius_(8);
+        layer.setShadowOffset_([0, 0]);
       }
     } catch (e) {}
 
-    win.addSubview(label);
+    win.addSubview_(label);
 
-    // Персонаж / эмодзи под часами
+    if (showDate) {
+      dateLabel = cls("UILabel").alloc().init();
+      dateLabel.setFrame_([posX - 180, posY - fontSize * 1.2, 360, 30]);
+      dateLabel.setTextAlignment_(1);
+      dateLabel.setBackgroundColor_(cls("UIColor").clearColor());
+      if (color) dateLabel.setTextColor_(color);
+      const fdate = cls("UIFont").systemFontOfSize_(Math.max(14, fontSize * 0.25));
+      if (fdate) dateLabel.setFont_(fdate);
+      dateLabel.setTag_(987657);
+      win.addSubview_(dateLabel);
+    }
+
     if (glyph) {
       glyphLabel = cls("UILabel").alloc().init();
-      glyphLabel.setFrame([posX - 180, posY + fontSize * 0.5, 360, 40]);
-      glyphLabel.setTextAlignment(1);
-      glyphLabel.setBackgroundColor(cls("UIColor").clearColor());
-      if (color) glyphLabel.setTextColor(color);
-      const f2 = callMethod(cls("UIFont"), ["systemFontOfSize", "systemFontOfSize_", "systemFontOfSize:"], [Math.max(18, fontSize * 0.38)]);
-      if (f2) glyphLabel.setFont(f2);
-      glyphLabel.setTag(987656);
-      win.addSubview(glyphLabel);
+      glyphLabel.setFrame_([posX - 180, posY + fontSize * 0.5, 360, 40]);
+      glyphLabel.setTextAlignment_(1);
+      glyphLabel.setBackgroundColor_(cls("UIColor").clearColor());
+      if (color) glyphLabel.setTextColor_(color);
+      const f2 = cls("UIFont").systemFontOfSize_(Math.max(18, fontSize * 0.38));
+      if (f2) glyphLabel.setFont_(f2);
+      glyphLabel.setTag_(987656);
+      win.addSubview_(glyphLabel);
     }
+
+    try {
+      const sysClocks = views("SBLockScreenClockView");
+      if (sysClocks && sysClocks.length) {
+        for (let i = 0; i < sysClocks.length; i++) {
+          sysClocks[i].setAlpha_(0);
+        }
+      }
+    } catch (e) {}
   }
 
   function tick() {
     try {
       const win = getMainWindow();
       if (!win) return;
-      if (!label || !win.viewWithTag(987654)) {
+      if (!label || !win.viewWithTag_(987654)) {
         setupViews(win);
       }
 
@@ -149,10 +158,17 @@
       const mm = String(now.getMinutes()).padStart(2, "0");
       const ss = String(now.getSeconds()).padStart(2, "0");
       const text = showSeconds ? (hh + ":" + mm + ":" + ss) : (hh + ":" + mm);
-      label.setText(text);
+      label.setText_(text);
 
       if (glyphLabel && glyph) {
-        glyphLabel.setText(glyph);
+        glyphLabel.setText_(glyph);
+      }
+
+      if (dateLabel && showDate) {
+        const days = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+        const months = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+        const dateText = days[now.getDay()] + ", " + now.getDate() + ". " + months[now.getMonth()];
+        dateLabel.setText_(dateText);
       }
     } catch (e) {
       log("AnimeClock tick err: " + e);
@@ -160,9 +176,9 @@
   }
 
   tick();
-  if (typeof setInterval === "function") {
-    setInterval(tick, 500);
-  } else if (typeof every === "function") {
+  if (typeof every === "function") {
     every(500, tick);
+  } else if (typeof setInterval === "function") {
+    setInterval(tick, 500);
   }
 })();

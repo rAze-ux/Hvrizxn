@@ -5,12 +5,12 @@
   {
    "id": "hvrizxn.animeclock",
    "name": "Anime Clock",
-   "version": "1.0.1",
+   "version": "1.0.2",
    "author": "rAze-ux",
    "description": "Аниме-часы поверх SpringBoard",
    "section": "Clock",
-   "file": "packages/hvrizxn.animeclock-1.0.1.json",
-   "sha256": "38a49d00ff08762733041f553d8a15b174924650084a83be399b781ce9c5fd9e"
+   "file": "packages/hvrizxn.animeclock-1.0.2.json",
+   "sha256": "56b64c89da6aef2fec5c55c1e9cb50eb6c8652d68ef8ea8c56b662ea0c9b13a1"
   },
   {
    "id": "hvrizxn.cylinder",
