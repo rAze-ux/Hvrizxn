@@ -1,19 +1,17 @@
 {
-  "id": "hvrizxn.animeclock",
-  "name": "Anime Clock",
-  "version": "1.0.2",
+  "id": "hvrizxn.duobar",
+  "name": "DuoBar Safe",
+  "version": "1.0.0",
   "author": "rAze-ux",
-  "section": "Clock",
-  "description": "Аниме-часы поверх SpringBoard",
+  "section": "Status Bar",
+  "description": "Безопасный индикатор батареи/Wi-Fi/сети без layoutSubviews-хука",
   "prefs": [
     { "key": "enabled", "title": "Enable", "kind": "switch", "default": true },
-    { "key": "tintHex", "title": "Text Color", "kind": "text", "default": "#FF66CC" },
-    { "key": "fontSize", "title": "Font Size", "kind": "slider", "default": 64, "min": 20, "max": 160 },
-    { "key": "posX", "title": "Position X", "kind": "slider", "default": 195, "min": 0, "max": 430 },
-    { "key": "posY", "title": "Position Y", "kind": "slider", "default": 140, "min": 0, "max": 900 },
-    { "key": "glyph", "title": "Glyph / Emoji", "kind": "text", "default": "(◕‿◕✿)" },
-    { "key": "imageURL", "title": "BG Image URL", "kind": "text", "default": "" },
-    { "key": "showSeconds", "title": "Show Seconds", "kind": "switch", "default": true },
-    { "key": "showDate", "title": "Show Date", "kind": "switch", "default": true }
+    { "key": "showPercent", "title": "Show Battery %", "kind": "switch", "default": true },
+    { "key": "showWifi", "title": "Show Wi-Fi", "kind": "switch", "default": true },
+    { "key": "showCell", "title": "Show Cellular", "kind": "switch", "default": true },
+    { "key": "fontSize", "title": "Font Size", "kind": "slider", "default": 12, "min": 8, "max": 20 },
+    { "key": "offsetX", "title": "Offset X", "kind": "slider", "default": 0, "min": -60, "max": 60 },
+    { "key": "offsetY", "title": "Offset Y", "kind": "slider", "default": 0, "min": -20, "max": 20 }
   ]
 }

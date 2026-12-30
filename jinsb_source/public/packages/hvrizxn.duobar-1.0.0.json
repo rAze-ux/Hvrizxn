@@ -1,0 +1,59 @@
+{
+ "id": "hvrizxn.duobar",
+ "name": "DuoBar Safe",
+ "version": "1.0.0",
+ "author": "rAze-ux",
+ "description": "Безопасный индикатор батареи/Wi-Fi/сети без layoutSubviews-хука",
+ "section": "Status Bar",
+ "prefs": [
+  {
+   "key": "enabled",
+   "title": "Enable",
+   "kind": "switch",
+   "default": true
+  },
+  {
+   "key": "showPercent",
+   "title": "Show Battery %",
+   "kind": "switch",
+   "default": true
+  },
+  {
+   "key": "showWifi",
+   "title": "Show Wi-Fi",
+   "kind": "switch",
+   "default": true
+  },
+  {
+   "key": "showCell",
+   "title": "Show Cellular",
+   "kind": "switch",
+   "default": true
+  },
+  {
+   "key": "fontSize",
+   "title": "Font Size",
+   "kind": "slider",
+   "default": 12,
+   "min": 8,
+   "max": 20
+  },
+  {
+   "key": "offsetX",
+   "title": "Offset X",
+   "kind": "slider",
+   "default": 0,
+   "min": -60,
+   "max": 60
+  },
+  {
+   "key": "offsetY",
+   "title": "Offset Y",
+   "kind": "slider",
+   "default": 0,
+   "min": -20,
+   "max": 20
+  }
+ ],
+ "script": "// @name DuoBar Safe\n// @id hvrizxn.duobar\n// @version 1.0.0\n// @author rAze-ux\n\n(() => {\n  function getPref(key, def) {\n    try { if (typeof pref === \"function\") { const v = pref(key); if (v !== undefined && v !== null) return v; } } catch (e) {}\n    return def;\n  }\n\n  if (!getPref(\"enabled\", true)) return;\n\n  const showPercent = !!getPref(\"showPercent\", true);\n  const showWifi = !!getPref(\"showWifi\", true);\n  const showCell = !!getPref(\"showCell\", true);\n  const fontSize = Number(getPref(\"fontSize\", 12)) || 12;\n  const offsetX = Number(getPref(\"offsetX\", 0)) || 0;\n  const offsetY = Number(getPref(\"offsetY\", 0)) || 0;\n\n  function getStatusBarWindow() {\n    try {\n      const bars = views(\"STUIStatusBar\");\n      if (bars && bars.length) {\n        const sb = bars[0];\n        const win = sb.window ? sb.window() : null;\n        if (win) return win;\n        const sup = sb.superview ? sb.superview() : null;\n        if (sup && sup.window) return sup.window();\n      }\n    } catch (e) {}\n    try {\n      const app = cls(\"UIApplication\").sharedApplication();\n      const wins = app.windows();\n      if (wins) {\n        for (let i = 0; i < wins.count(); i++) {\n          const w = wins.objectAtIndex_(i);\n          const bars = views(\"STUIStatusBar\");\n          if (bars && bars.length) return w;\n        }\n      }\n    } catch (e) {}\n    return null;\n  }\n\n  let label = null;\n\n  function createIfNeeded(win) {\n    if (label && win.viewWithTag_(0x44554F)) return;\n    try {\n      const old = win.viewWithTag_(0x44554F);\n      if (old) old.removeFromSuperview();\n    } catch (e) {}\n\n    label = cls(\"UILabel\").alloc().init();\n    label.setTag_(0x44554F);\n    label.setBackgroundColor_(cls(\"UIColor\").clearColor());\n    label.setTextColor_(cls(\"UIColor\").whiteColor());\n    label.setFont_(cls(\"UIFont\").boldSystemFontOfSize_(fontSize));\n    label.setTextAlignment_(1);\n    label.setFrame_([0, 0, 140, 20]);\n    win.addSubview_(label);\n  }\n\n  function update() {\n    try {\n      const win = getStatusBarWindow();\n      if (!win) return;\n      createIfNeeded(win);\n\n      const bounds = win.bounds();\n      const W = bounds ? bounds.size.width : 440;\n      const H = bounds ? bounds.size.height : 59;\n\n      const x = W - 150 + offsetX;\n      const y = 10 + offsetY;\n      label.setFrame_([x, y, 140, 20]);\n\n      let text = \"\";\n      if (showPercent) {\n        const dev = cls(\"UIDevice\").currentDevice();\n        dev.setBatteryMonitoringEnabled_(true);\n        const lvl = Number(dev.batteryLevel()) || 0;\n        let pct = Math.round(lvl * 100);\n        const st = Number(dev.batteryState()) || 0;\n        if (st === 1 || st === 2) pct = 100;\n        text += \"🔋\" + pct + \"% \";\n      }\n      if (showWifi) text += \"📶 \";\n      if (showCell) text += \"📡\";\n\n      label.setText_(text);\n    } catch (e) {\n      log(\"DuoBarSafe err: \" + e);\n    }\n  }\n\n  update();\n  if (typeof setInterval === \"function\") setInterval(update, 1000);\n  else if (typeof every === \"function\") every(1000, update);\n})();"
+}

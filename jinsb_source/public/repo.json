@@ -3,14 +3,14 @@
  "description": "6 твиков для Jinsb (iOS 27)",
  "packages": [
   {
-   "id": "hvrizxn.animeclock",
-   "name": "Anime Clock",
-   "version": "1.0.2",
+   "id": "hvrizxn.duobar",
+   "name": "DuoBar Safe",
+   "version": "1.0.0",
    "author": "rAze-ux",
-   "description": "Аниме-часы поверх SpringBoard",
-   "section": "Clock",
-   "file": "packages/hvrizxn.animeclock-1.0.2.json",
-   "sha256": "56b64c89da6aef2fec5c55c1e9cb50eb6c8652d68ef8ea8c56b662ea0c9b13a1"
+   "description": "Безопасный индикатор батареи/Wi-Fi/сети без layoutSubviews-хука",
+   "section": "Status Bar",
+   "file": "packages/hvrizxn.duobar-1.0.0.json",
+   "sha256": "9845519e794279c8bc54972e9fa301d03d9ffd9d6ebc20e2d44b81b4e9655355"
   },
   {
    "id": "hvrizxn.cylinder",
