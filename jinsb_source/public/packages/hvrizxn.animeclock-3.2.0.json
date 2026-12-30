@@ -1,0 +1,45 @@
+{
+ "id": "hvrizxn.animeclock",
+ "name": "Anime Clock",
+ "version": "3.2.0",
+ "author": "rAze-ux",
+ "description": "Аниме-часы на локскрине (GIF из FlexClock, every 1000ms)",
+ "section": "Clock",
+ "prefs": [
+  {
+   "key": "enabled",
+   "title": "Enable",
+   "kind": "switch",
+   "default": true
+  },
+  {
+   "key": "hideSystem",
+   "title": "Hide System Clock & Date",
+   "kind": "switch",
+   "default": true
+  },
+  {
+   "key": "showDate",
+   "title": "Show Date",
+   "kind": "switch",
+   "default": true
+  },
+  {
+   "key": "digitSize",
+   "title": "Digit Size",
+   "kind": "slider",
+   "default": 86,
+   "min": 40,
+   "max": 140
+  },
+  {
+   "key": "posY",
+   "title": "Position Y",
+   "kind": "slider",
+   "default": 180,
+   "min": 60,
+   "max": 450
+  }
+ ],
+ "script": "(() => {\n  function P(k, d) {\n    try { if (typeof pref === \"function\") { const v = pref(k); if (v !== undefined && v !== null) return v; } } catch (e) {}\n    return d;\n  }\n  if (!P(\"enabled\", true) || typeof device === \"undefined\") return;\n\n  const hideSystem = !!P(\"hideSystem\", true);\n  const showDate = !!P(\"showDate\", true);\n  const digitSize = Number(P(\"digitSize\", 86)) || 86;\n  const posY = Number(P(\"posY\", 180)) || 180;\n  const TAG = 0x414E494D;\n\n  const BASES = [\n    \"https://cdn.jsdelivr.net/gh/tr3tol/FlexClock@main/layout/Library/Application%20Support/FlexClock/Packs/Anime.flexpack/animated\",\n    \"https://raw.githubusercontent.com/tr3tol/FlexClock/main/layout/Library/Application%20Support/FlexClock/Packs/Anime.flexpack/animated\"\n  ];\n\n  const imgs = {}, failed = {};\n  const ALL_CHARS = [\"0\",\"1\",\"2\",\"3\",\"4\",\"5\",\"6\",\"7\",\"8\",\"9\",\":\"];\n  let container = null, dateLabel = null, colonView = null;\n  const digitViews = [null, null, null, null];\n  let lastHHMM = \"\";\n  let lastSecParity = -1;\n  let uiParent = null;\n  let ticks = 0;\n\n  function loadOne(ch) {\n    if (imgs[ch] || failed[ch]) return;\n    const file = ch === \":\" ? \"colon.gif\" : ch + \".gif\";\n    for (let i = 0; i < BASES.length; i++) {\n      try {\n        const url = cls(\"NSURL\").URLWithString_(BASES[i] + \"/\" + file);\n        if (!url) continue;\n        const data = cls(\"NSData\").dataWithContentsOfURL_(url);\n        if (!data) continue;\n        const img = cls(\"UIImage\").imageWithData_(data);\n        if (img) {\n          imgs[ch] = img;\n          log(\"AnimeClock ok \" + ch);\n          return;\n        }\n      } catch (e) {}\n    }\n    failed[ch] = true;\n  }\n\n  function getSystemViews() {\n    const out = [];\n    const names = [\"SBFLockScreenDateView\", \"CSProminentDisplayView\", \"CSProminentTimeView\", \"SBFLockScreenClockView\"];\n    for (let n = 0; n < names.length; n++) {\n      try {\n        const arr = views(names[n]);\n        if (arr && arr.length) {\n          for (let i = 0; i < arr.length; i++) out.push(arr[i]);\n        }\n      } catch (e) {}\n    }\n    return out;\n  }\n\n  function hideRec(v, depth) {\n    if (!v || depth > 4) return;\n    if (container) {\n      try { if (v.isEqual_(container)) return; } catch (e) {}\n    }\n    try { v.setAlpha_(0); v.setHidden_(true); } catch (e) {}\n    try {\n      const subs = v.subviews();\n      const n = subs ? subs.count() : 0;\n      for (let i = 0; i < n; i++) hideRec(subs.objectAtIndex_(i), depth + 1);\n    } catch (e) {}\n  }\n\n  function hideSystemViews() {\n    if (!hideSystem) return;\n    const sys = getSystemViews();\n    for (let i = 0; i < sys.length; i++) {\n      const v = sys[i];\n      if (uiParent) {\n        try {\n          if (v.isEqual_(uiParent)) {\n            const subs = v.subviews();\n            const n = subs ? subs.count() : 0;\n            for (let j = 0; j < n; j++) hideRec(subs.objectAtIndex_(j), 0);\n            continue;\n          }\n        } catch (e) {}\n      }\n      hideRec(v, 0);\n    }\n    if (uiParent && container) {\n      try { uiParent.bringSubviewToFront_(container); } catch (e) {}\n    }\n  }\n\n  function getParent() {\n    const sys = getSystemViews();\n    for (let i = 0; i < sys.length; i++) {\n      try { const s = sys[i].superview ? sys[i].superview() : null; if (s) return s; } catch (e) {}\n    }\n    try { const w = views(\"SBCoverSheetWindow\"); if (w && w.length) return w[0]; } catch (e) {}\n    return null;\n  }\n\n  function createUI(parent) {\n    uiParent = parent;\n    try { const old = parent.viewWithTag_(TAG); if (old) old.removeFromSuperview(); } catch (e) {}\n    container = cls(\"UIView\").alloc().initWithFrame_([0, 0, device.width, device.height]);\n    container.setTag_(TAG);\n    container.setBackgroundColor_(cls(\"UIColor\").clearColor());\n    container.setUserInteractionEnabled_(false);\n\n    if (showDate) {\n      dateLabel = cls(\"UILabel\").alloc().init();\n      dateLabel.setBackgroundColor_(cls(\"UIColor\").clearColor());\n      dateLabel.setTextColor_(cls(\"UIColor\").whiteColor());\n      dateLabel.setTextAlignment_(1);\n      dateLabel.setFont_(cls(\"UIFont\").boldSystemFontOfSize_(18));\n      container.addSubview_(dateLabel);\n    }\n\n    for (let i = 0; i < 4; i++) {\n      digitViews[i] = cls(\"UIImageView\").alloc().init();\n      digitViews[i].setBackgroundColor_(cls(\"UIColor\").clearColor());\n      digitViews[i].setHidden_(true);\n      container.addSubview_(digitViews[i]);\n    }\n    colonView = cls(\"UIImageView\").alloc().init();\n    colonView.setBackgroundColor_(cls(\"UIColor\").clearColor());\n    colonView.setHidden_(true);\n    container.addSubview_(colonView);\n\n    parent.addSubview_(container);\n    try { parent.bringSubviewToFront_(container); } catch (e) {}\n\n    const cx = device.width / 2;\n    const gap = Math.round(digitSize * 0.08);\n    const colW = Math.round(digitSize * 0.35);\n    const totalW = 4 * digitSize + 2 * gap + colW + 2 * gap;\n    let x = cx - totalW / 2;\n    for (let i = 0; i < 4; i++) {\n      digitViews[i].setFrame_([x, posY, digitSize, digitSize]);\n      x += digitSize + gap;\n      if (i === 1) { colonView.setFrame_([x, posY, colW, digitSize]); x += colW + gap; }\n    }\n    if (dateLabel) dateLabel.setFrame_([cx - 160, posY - Math.round(digitSize * 0.55), 320, 30]);\n  }\n\n  function tick() {\n    ticks++;\n    const now = new Date();\n    const hh = String(now.getHours()).padStart(2, \"0\");\n    const mm = String(now.getMinutes()).padStart(2, \"0\");\n    const hhmm = hh + \":\" + mm;\n    const chars = [hh[0], hh[1], mm[0], mm[1]];\n\n    let toLoad = null;\n    for (let i = 0; i < chars.length; i++) {\n      if (!imgs[chars[i]] && !failed[chars[i]]) { toLoad = chars[i]; break; }\n    }\n    if (!toLoad && !imgs[\":\"] && !failed[\":\"]) toLoad = \":\";\n    if (!toLoad) {\n      for (let i = 0; i < ALL_CHARS.length; i++) {\n        if (!imgs[ALL_CHARS[i]] && !failed[ALL_CHARS[i]]) { toLoad = ALL_CHARS[i]; break; }\n      }\n    }\n    if (toLoad) loadOne(toLoad);\n\n    let ready = !!imgs[\":\"];\n    for (let i = 0; i < 4; i++) if (!imgs[chars[i]]) ready = false;\n    if (!ready) return;\n\n    if (!container || ticks % 5 === 0 || !uiParent) {\n      const parent = getParent();\n      if (parent) {\n        if (!container || !parent.viewWithTag_(TAG)) createUI(parent);\n      }\n    }\n    if (!container) return;\n\n    hideSystemViews();\n\n    if (hhmm !== lastHHMM) {\n      lastHHMM = hhmm;\n      for (let i = 0; i < 4; i++) {\n        const img = imgs[chars[i]];\n        if (img) { digitViews[i].setImage_(img); digitViews[i].setHidden_(false); }\n      }\n      if (dateLabel && showDate) {\n        const d = [\"Sunday\",\"Monday\",\"Tuesday\",\"Wednesday\",\"Thursday\",\"Friday\",\"Saturday\"];\n        const m = [\"January\",\"February\",\"March\",\"April\",\"May\",\"June\",\"July\",\"August\",\"September\",\"October\",\"November\",\"December\"];\n        dateLabel.setText_(d[now.getDay()] + \", \" + now.getDate() + \". \" + m[now.getMonth()]);\n      }\n    }\n\n    const secParity = now.getSeconds() % 2;\n    if (secParity !== lastSecParity) {\n      lastSecParity = secParity;\n      const cimg = imgs[\":\"];\n      if (cimg) {\n        colonView.setImage_(cimg);\n        colonView.setHidden_(false);\n        colonView.setAlpha_(secParity === 0 ? 1.0 : 0.25);\n      }\n    }\n  }\n\n  tick();\n  if (typeof every === \"function\") {\n    every(1000, function() { tick(); });\n  }\n\n  function safeHook(clsName, selName, cb) {\n    try {\n      const c = cls(clsName);\n      if (!c) return;\n      hook(clsName, selName, function(self, orig) {\n        let res;\n        try { res = orig(); } catch (e) {}\n        try { cb(self, res); } catch (e) {}\n        return res;\n      });\n    } catch (e) {}\n  }\n\n  safeHook(\"SBFLockScreenDateView\", \"setDate:\", function(self) {\n    if (hideSystem) hideRec(self, 0);\n    if (uiParent && container) { try { uiParent.bringSubviewToFront_(container); } catch (e) {} }\n    tick();\n  });\n})();"
+}

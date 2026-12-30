@@ -3,6 +3,16 @@
  "description": "6 твиков для Jinsb (iOS 27)",
  "packages": [
   {
+   "id": "hvrizxn.animeclock",
+   "name": "Anime Clock",
+   "version": "3.2.0",
+   "author": "rAze-ux",
+   "description": "Аниме-часы на локскрине (GIF из FlexClock, every 1000ms)",
+   "section": "Clock",
+   "file": "packages/hvrizxn.animeclock-3.2.0.json",
+   "sha256": "e4b6e164957301431e6d27624f542108c88b2553bb285bca2ac55874708f0144"
+  },
+  {
    "id": "hvrizxn.cylinder",
    "name": "Cylinder 3D",
    "version": "1.0.0",
