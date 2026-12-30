@@ -1,12 +1,21 @@
 ﻿{
+  "name": "Hvrizxn Tweaks",
   "repoName": "Hvrizxn Tweaks",
   "author": "rAze-ux",
   "tweaks": [
-    { "id": "hvrizxn.snow", "name": "Home Screen Snow", "description": "Снег на домашнем экране (flakes, speed, color).", "version": "1.0.0", "author": "rAze-ux", "symbol": "snowflake", "scriptURL": "https://raw.githubusercontent.com/rAze-ux/Hvrizxn/main/repo/snow.js" },
-    { "id": "hvrizxn.iconbounce", "name": "Icon Bounce", "description": "Отскакивающие иконки (lift, index).", "version": "1.0.0", "author": "rAze-ux", "symbol": "arrow.up.arrow.down", "scriptURL": "https://raw.githubusercontent.com/rAze-ux/Hvrizxn/main/repo/iconbounce.js" },
-    { "id": "hvrizxn.cylinder", "name": "Cylinder 3D", "description": "3D-эффект иконок (rotation, reverse, x).", "version": "1.0.0", "author": "rAze-ux", "symbol": "cube", "scriptURL": "https://raw.githubusercontent.com/rAze-ux/Hvrizxn/main/repo/cylinder.js" },
-    { "id": "hvrizxn.animeclock", "name": "Anime Clock + Dynamic Island Glow", "description": "Аниме-часы с tinting и свечением Dynamic Island.", "version": "1.0.0", "author": "rAze-ux", "symbol": "clock", "scriptURL": "https://raw.githubusercontent.com/rAze-ux/Hvrizxn/main/repo/animeclock.js" },
-    { "id": "hvrizxn.gravity", "name": "Gravity Effect", "description": "Эффект гравитации для иконок.", "version": "1.0.0", "author": "rAze-ux", "symbol": "arrow.down.circle", "scriptURL": "https://raw.githubusercontent.com/rAze-ux/Hvrizxn/main/repo/gravity.js" },
-    { "id": "hvrizxn.statusbar", "name": "Status Bar Color", "description": "Перекраска глифов статус-бара.", "version": "1.0.0", "author": "rAze-ux", "symbol": "paintbrush", "scriptURL": "https://raw.githubusercontent.com/rAze-ux/Hvrizxn/main/repo/statusbar.js" }
+    { "id": "hvrizxn.snow", "name": "Home Screen Snow", "description": "Снег на домашнем экране", "version": "1.0.0", "author": "rAze-ux", "symbol": "snowflake", "scriptURL": "https://raw.githubusercontent.com/rAze-ux/Hvrizxn/main/repo/snow.js" },
+    { "id": "hvrizxn.iconbounce", "name": "Icon Bounce", "description": "Отскакивающие иконки", "version": "1.0.0", "author": "rAze-ux", "symbol": "arrow.up.arrow.down", "scriptURL": "https://raw.githubusercontent.com/rAze-ux/Hvrizxn/main/repo/iconbounce.js" },
+    { "id": "hvrizxn.cylinder", "name": "Cylinder 3D", "description": "3D-эффект иконок", "version": "1.0.0", "author": "rAze-ux", "symbol": "cube", "scriptURL": "https://raw.githubusercontent.com/rAze-ux/Hvrizxn/main/repo/cylinder.js" },
+    { "id": "hvrizxn.animeclock", "name": "Anime Clock", "description": "Аниме-часы + Dynamic Island Glow", "version": "1.0.0", "author": "rAze-ux", "symbol": "clock", "scriptURL": "https://raw.githubusercontent.com/rAze-ux/Hvrizxn/main/repo/animeclock.js" },
+    { "id": "hvrizxn.gravity", "name": "Gravity Effect", "description": "Эффект гравитации", "version": "1.0.0", "author": "rAze-ux", "symbol": "arrow.down.circle", "scriptURL": "https://raw.githubusercontent.com/rAze-ux/Hvrizxn/main/repo/gravity.js" },
+    { "id": "hvrizxn.statusbar", "name": "Status Bar Color", "description": "Цвет статус-бара", "version": "1.0.0", "author": "rAze-ux", "symbol": "paintbrush", "scriptURL": "https://raw.githubusercontent.com/rAze-ux/Hvrizxn/main/repo/statusbar.js" }
+  ],
+  "packages": [
+    { "id": "hvrizxn.snow", "name": "Home Screen Snow", "description": "Снег на домашнем экране", "version": "1.0.0", "author": "rAze-ux", "url": "https://raw.githubusercontent.com/rAze-ux/Hvrizxn/main/repo/snow.js", "scriptURL": "https://raw.githubusercontent.com/rAze-ux/Hvrizxn/main/repo/snow.js" },
+    { "id": "hvrizxn.iconbounce", "name": "Icon Bounce", "description": "Отскакивающие иконки", "version": "1.0.0", "author": "rAze-ux", "url": "https://raw.githubusercontent.com/rAze-ux/Hvrizxn/main/repo/iconbounce.js", "scriptURL": "https://raw.githubusercontent.com/rAze-ux/Hvrizxn/main/repo/iconbounce.js" },
+    { "id": "hvrizxn.cylinder", "name": "Cylinder 3D", "description": "3D-эффект иконок", "version": "1.0.0", "author": "rAze-ux", "url": "https://raw.githubusercontent.com/rAze-ux/Hvrizxn/main/repo/cylinder.js", "scriptURL": "https://raw.githubusercontent.com/rAze-ux/Hvrizxn/main/repo/cylinder.js" },
+    { "id": "hvrizxn.animeclock", "name": "Anime Clock", "description": "Аниме-часы + Dynamic Island Glow", "version": "1.0.0", "author": "rAze-ux", "url": "https://raw.githubusercontent.com/rAze-ux/Hvrizxn/main/repo/animeclock.js", "scriptURL": "https://raw.githubusercontent.com/rAze-ux/Hvrizxn/main/repo/animeclock.js" },
+    { "id": "hvrizxn.gravity", "name": "Gravity Effect", "description": "Эффект гравитации", "version": "1.0.0", "author": "rAze-ux", "url": "https://raw.githubusercontent.com/rAze-ux/Hvrizxn/main/repo/gravity.js", "scriptURL": "https://raw.githubusercontent.com/rAze-ux/Hvrizxn/main/repo/gravity.js" },
+    { "id": "hvrizxn.statusbar", "name": "Status Bar Color", "description": "Цвет статус-бара", "version": "1.0.0", "author": "rAze-ux", "url": "https://raw.githubusercontent.com/rAze-ux/Hvrizxn/main/repo/statusbar.js", "scriptURL": "https://raw.githubusercontent.com/rAze-ux/Hvrizxn/main/repo/statusbar.js" }
   ]
 }
