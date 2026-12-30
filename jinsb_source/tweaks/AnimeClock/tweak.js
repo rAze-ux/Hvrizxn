@@ -21,7 +21,6 @@
   let container = null, dateLabel = null, colonView = null;
   const digitViews = [null, null, null, null];
   let lastHHMM = "";
-  let lastSecParity = -1;
   let uiParent = null;
   let uiCreated = false;
 
@@ -76,9 +75,7 @@
 
   function hideRec(v, depth) {
     if (!v || depth > 3) return;
-    if (container) {
-      try { if (v.isEqual_(container)) return; } catch (e) {}
-    }
+    if (container && v.isEqual_(container)) return;
     try { v.setAlpha_(0); v.setHidden_(true); } catch (e) {}
     try {
       const subs = v.subviews();
@@ -92,14 +89,6 @@
     const sysCached = collectSystemViews();
     for (let i = 0; i < sysCached.length; i++) {
       hideRec(sysCached[i], 0);
-    }
-  }
-
-  function rehideSystemFast() {
-    if (!hideSystem || !uiCreated) return;
-    const sysCached = collectSystemViews();
-    for (let i = 0; i < sysCached.length; i++) {
-      try { sysCached[i].setAlpha_(0); sysCached[i].setHidden_(true); } catch (e) {}
     }
   }
 
@@ -165,19 +154,19 @@
     const hh = String(now.getHours()).padStart(2, "0");
     const mm = String(now.getMinutes()).padStart(2, "0");
     const hhmm = hh + ":" + mm;
-    const chars = [hh[0], hh[1], mm[0], mm[1]];
 
     if (!uiCreated) {
-      if (!ensureNeeded(chars)) return;
+      if (!ensureNeeded([hh[0], hh[1], mm[0], mm[1]])) return;
       const parent = findParent();
       if (!parent) return;
       createUI(parent);
     }
 
+    // Обновляем только если время изменилось (раз в минуту)
     if (force || hhmm !== lastHHMM) {
       lastHHMM = hhmm;
       for (let i = 0; i < 4; i++) {
-        const img = imgs[chars[i]];
+        const img = imgs[hhmm[i]];
         if (img) { digitViews[i].setImage_(img); digitViews[i].setHidden_(false); }
       }
       if (dateLabel && showDate) {
@@ -187,7 +176,8 @@
       }
     }
 
-    const secParity = now.getSeconds() % 2;
+    // Мигание двоеточия (каждые 2 сек)
+    const secParity = Math.floor(now.getSeconds() / 2);
     if (force || secParity !== lastSecParity) {
       lastSecParity = secParity;
       const cimg = imgs[":"];
@@ -201,6 +191,7 @@
 
   function tick() {
     drawTime(false);
+    // Догружаем по одной цифре в фоне (раз в секунду)
     for (let i = 0; i < ALL_CHARS.length; i++) {
       const ch = ALL_CHARS[i];
       if (!imgs[ch] && !failed[ch]) { loadOne(ch); break; }
@@ -210,12 +201,9 @@
   // Первичная загрузка нужных 5 GIF и создание UI сразу
   drawTime(true);
 
-  if (typeof every === "function") {
-    every(1000, function() { tick(); });
-  } else {
-    // Fallback: рекурсивный setTimeout
-    const interval = setInterval(function() { tick(); }, 1000);
-  }
+  // Обновление раз в секунду (но перерисовка только при смене минут)
+  const intervalId = setInterval(function() { tick(); }, 1000);
+  window.animeClockInterval = intervalId;
 
   function safeHook(clsName, selName, cb) {
     try {
@@ -234,7 +222,10 @@
     if (!uiCreated) {
       drawTime(true);
     } else {
-      rehideSystemFast();
+      const sysCached = collectSystemViews();
+      for (let i = 0; i < sysCached.length; i++) {
+        try { sysCached[i].setAlpha_(0); sysCached[i].setHidden_(true); } catch (e) {}
+      }
       if (uiParent && container) {
         try { uiParent.bringSubviewToFront_(container); } catch (e) {}
       }
