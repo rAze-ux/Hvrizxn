@@ -46,6 +46,15 @@
       "symbol": "wifi",
       "author": "rAze-ux",
       "scriptURL": "https://raw.githubusercontent.com/rAze-ux/Hvrizxn/main/larp_repo/nethud.js"
+    },
+    {
+      "id": "hvrizxn.animeclock",
+      "name": "Anime Clock",
+      "description": "Anime clock overlay",
+      "version": "1.0.0",
+      "symbol": "clock",
+      "author": "rAze-ux",
+      "scriptURL": "https://raw.githubusercontent.com/rAze-ux/Hvrizxn/main/larp_repo/animeclock.js"
     }
   ]
 }
