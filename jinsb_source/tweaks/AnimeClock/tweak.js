@@ -21,6 +21,7 @@
   let container = null, dateLabel = null, colonView = null;
   const digitViews = [null, null, null, null];
   let lastHHMM = "";
+  let lastSecParity = -1; // Объявляем В НАЧАЛЕ!
   let uiParent = null;
   let uiCreated = false;
 
@@ -145,7 +146,7 @@
     if (dateLabel) dateLabel.setFrame_([cx - 160, posY - Math.round(digitSize * 0.55), 320, 30]);
 
     uiCreated = true;
-    hideSystemOnce();
+    hideSystemOnce(); // Скрываем системные часы ПОСЛЕ создания UI
     try { parent.bringSubviewToFront_(container); } catch (e) {}
   }
 
