@@ -1,0 +1,10 @@
+{
+ "id": "hvrizxn.cylinder",
+ "name": "Cylinder 3D",
+ "version": "1.0.0",
+ "author": "rAze-ux",
+ "description": "3D-эффект иконок",
+ "section": "Effects",
+ "prefs": [],
+ "script": "// @name Cylinder 3D\n// @id hvrizxn.cylinder\n// @version 1.0.0\n// @author rAze-ux\n\ntry {\n  hook(\"SBIconView\", \"layoutSubviews\", (self, orig) => {\n    orig();\n    try {\n      const cx = self.center().x;\n      let x = (cx / device.width) * 2 - 1;\n      x = Math.max(-1.25, Math.min(1.25, x));\n      const strength = 1.0;\n      const angle = -0.24 * strength * x;\n      const scale = Math.max(0.9, 1 - 0.045 * x * x);\n      const c = Math.cos(angle) * scale;\n      const s = Math.sin(angle) * scale;\n      self.layer().setTransform_([c, 0, -s, 0, 0, scale, 0, 0, s, 0, c, 0, 0, 0, -1 / 1200, 1]);\n      self.layer().setAnchorPoint_([0.5, 0.5]);\n    } catch (e) {}\n  });\n} catch (e) {\n  log(\"Cylinder error: \" + e);\n}"
+}
