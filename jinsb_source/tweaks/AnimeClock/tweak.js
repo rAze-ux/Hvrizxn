@@ -24,7 +24,6 @@
   let lastSecParity = -1;
   let uiParent = null;
   let uiCreated = false;
-  let sysCached = null;
 
   function loadOne(ch) {
     if (imgs[ch] || failed[ch]) return !!imgs[ch];
@@ -89,15 +88,16 @@
   }
 
   function hideSystemOnce() {
-    if (!hideSystem || sysCached) return;
-    sysCached = collectSystemViews();
+    if (!hideSystem || uiCreated) return;
+    const sysCached = collectSystemViews();
     for (let i = 0; i < sysCached.length; i++) {
       hideRec(sysCached[i], 0);
     }
   }
 
   function rehideSystemFast() {
-    if (!hideSystem || !sysCached) return;
+    if (!hideSystem || !uiCreated) return;
+    const sysCached = collectSystemViews();
     for (let i = 0; i < sysCached.length; i++) {
       try { sysCached[i].setAlpha_(0); sysCached[i].setHidden_(true); } catch (e) {}
     }
@@ -201,8 +201,6 @@
 
   function tick() {
     drawTime(false);
-
-    // Догружаем по 1 недостающей цифре в фоне
     for (let i = 0; i < ALL_CHARS.length; i++) {
       const ch = ALL_CHARS[i];
       if (!imgs[ch] && !failed[ch]) { loadOne(ch); break; }
@@ -214,6 +212,9 @@
 
   if (typeof every === "function") {
     every(1000, function() { tick(); });
+  } else {
+    // Fallback: рекурсивный setTimeout
+    const interval = setInterval(function() { tick(); }, 1000);
   }
 
   function safeHook(clsName, selName, cb) {
