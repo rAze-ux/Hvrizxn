@@ -1,0 +1,20 @@
+{
+ "id": "hvrizxn.snow",
+ "name": "Home Screen Snow",
+ "version": "1.0.0",
+ "author": "rAze-ux",
+ "description": "Снег на домашнем экране",
+ "section": "Effects",
+ "prefs": [
+  {
+   "key": "speed",
+   "title": "Скорость",
+   "kind": "slider",
+   "default": 1.0,
+   "min": 0.1,
+   "max": 3.0,
+   "step": 0.1
+  }
+ ],
+ "script": "// @name Home Screen Snow\n// @id hvrizxn.snow\n// @version 1.0.0\n// @author rAze-ux\n\ntry {\n  const W = device.width;\n  const H = device.height;\n  const emitter = cls(\"CAEmitterLayer\").layer();\n  emitter.setFrame_([0, 0, W, H]);\n  emitter.setEmitterPosition_([W / 2, -20]);\n  emitter.setEmitterShape_(\"line\");\n  emitter.setEmitterMode_(\"surface\");\n\n  const cell = cls(\"CAEmitterCell\").emitterCell();\n  cell.setBirthRate_(2);\n  cell.setLifetime_(13);\n  cell.setVelocity_(35);\n  cell.setVelocityRange_(25);\n  cell.setYAcceleration_(-18);\n  cell.setScale_(0.35);\n  cell.setScaleRange_(0.2);\n  cell.setAlphaSpeed_(-0.025);\n  cell.setSpinRange_(2.5);\n  cell.setContents_(cls(\"UIImage\").imageNamed_(\"flake\").CGImage());\n  emitter.setEmitterCells_([cell]);\n\n  hook(\"SBIconListView\", \"didMoveToWindow\", (self, orig) => {\n    orig();\n    try { self.layer().addSublayer_(emitter); } catch (e) {}\n  });\n} catch (e) {\n  log(\"Snow error: \" + e);\n}"
+}
