@@ -11,9 +11,9 @@
   const posY = Number(P("posY", 180)) || 180;
   const TAG = 0x414E494D;
 
-  const BASES_STATIC = [
-    "https://cdn.jsdelivr.net/gh/tr3tol/FlexClock@main/layout/Library/Application%20Support/FlexClock/Packs/Anime.flexpack/static",
-    "https://raw.githubusercontent.com/tr3tol/FlexClock/main/layout/Library/Application%20Support/FlexClock/Packs/Anime.flexpack/static"
+  const BASES_GIF = [
+    "https://cdn.jsdelivr.net/gh/tr3tol/FlexClock@main/layout/Library/Application%20Support/FlexClock/Packs/Anime.flexpack/animated",
+    "https://raw.githubusercontent.com/tr3tol/FlexClock/main/layout/Library/Application%20Support/FlexClock/Packs/Anime.flexpack/animated"
   ];
 
   const imgs = {}, failed = {};
@@ -26,9 +26,9 @@
 
   function loadOne(ch) {
     if (imgs[ch] || failed[ch]) return;
-    const file = ch === ":" ? "colon.png" : ch + ".png";
-    for (let i = 0; i < BASES_STATIC.length; i++) {
-      const urlStr = BASES_STATIC[i] + "/" + file;
+    const file = ch === ":" ? "colon.gif" : ch + ".gif";
+    for (let i = 0; i < BASES_GIF.length; i++) {
+      const urlStr = BASES_GIF[i] + "/" + file;
       try {
         const url = cls("NSURL").URLWithString_(urlStr);
         if (!url) continue;
@@ -37,7 +37,7 @@
         const img = cls("UIImage").imageWithData_(data);
         if (img) {
           imgs[ch] = img;
-          log("AnimeClock load ok: " + ch);
+          log("AnimeClock load ok: " + ch + " base " + i);
           return;
         }
       } catch (e) {
@@ -57,12 +57,11 @@
   function getSystemViews() {
     const out = [];
     const names = [
+      "CSProminentDisplayView",
       "SBFLockScreenDateView",
       "SBFLockScreenClockView",
       "CSProminentTimeView",
-      "CSProminentClockView",
-      "SBFLockScreenDateSubtitleView",
-      "SBUILockScreenDateLabel"
+      "CSProminentClockView"
     ];
     for (let n = 0; n < names.length; n++) {
       try {
@@ -76,7 +75,7 @@
   }
 
   function hideViewAndLabels(v, depth) {
-    if (!v || depth > 3) return;
+    if (!v || depth > 4) return;
     try { v.setAlpha_(0); v.setHidden_(true); } catch (e) {}
     try {
       const subs = v.subviews();
@@ -225,7 +224,11 @@
     if (hideSystem) hideViewAndLabels(self, 0);
     tick();
   });
-  safeHook("CSProminentTimeView", "setTime:", function(self) {
+  safeHook("CSProminentDisplayView", "setTime:", function(self) {
+    if (hideSystem) hideViewAndLabels(self, 0);
+    tick();
+  });
+  safeHook("CSProminentDisplayView", "layoutSubviews", function(self) {
     if (hideSystem) hideViewAndLabels(self, 0);
     tick();
   });
