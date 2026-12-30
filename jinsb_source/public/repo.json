@@ -5,12 +5,12 @@
   {
    "id": "hvrizxn.animeclock",
    "name": "Anime Clock",
-   "version": "1.0.0",
+   "version": "1.0.1",
    "author": "rAze-ux",
-   "description": "Аниме-часы + Dynamic Island Glow",
+   "description": "Аниме-часы поверх SpringBoard",
    "section": "Clock",
-   "file": "packages/hvrizxn.animeclock-1.0.0.json",
-   "sha256": "f01edd87b5d7e6dd030ffca3014cedd99e115702df17eceaa956659d09553388"
+   "file": "packages/hvrizxn.animeclock-1.0.1.json",
+   "sha256": "38a49d00ff08762733041f553d8a15b174924650084a83be399b781ce9c5fd9e"
   },
   {
    "id": "hvrizxn.cylinder",

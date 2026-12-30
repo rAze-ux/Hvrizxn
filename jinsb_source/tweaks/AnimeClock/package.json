@@ -1,8 +1,18 @@
 {
   "id": "hvrizxn.animeclock",
   "name": "Anime Clock",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "author": "rAze-ux",
   "section": "Clock",
-  "description": "Аниме-часы + Dynamic Island Glow"
+  "description": "Аниме-часы поверх SpringBoard",
+  "prefs": [
+    { "key": "enabled", "title": "Enable", "kind": "switch", "default": true },
+    { "key": "tintHex", "title": "Text Color", "kind": "text", "default": "#FF66CC" },
+    { "key": "fontSize", "title": "Font Size", "kind": "slider", "default": 64, "min": 20, "max": 160 },
+    { "key": "posX", "title": "Position X", "kind": "slider", "default": 195, "min": 0, "max": 430 },
+    { "key": "posY", "title": "Position Y", "kind": "slider", "default": 140, "min": 0, "max": 900 },
+    { "key": "glyph", "title": "Glyph / Emoji", "kind": "text", "default": "(◕‿◕✿)" },
+    { "key": "imageURL", "title": "BG Image URL", "kind": "text", "default": "" },
+    { "key": "showSeconds", "title": "Show Seconds", "kind": "switch", "default": true }
+  ]
 }
