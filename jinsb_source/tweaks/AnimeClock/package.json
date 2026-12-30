@@ -1,10 +1,10 @@
 {
   "id": "hvrizxn.animeclock",
   "name": "Anime Clock",
-  "version": "3.2.0",
+  "version": "3.2.1",
   "author": "rAze-ux",
   "section": "Clock",
-  "description": "Аниме-часы на локскрине (GIF из FlexClock, every 1000ms)",
+  "description": "Аниме-часы на локскрине (GIF FlexClock, оптимизировано без лагов)",
   "prefs": [
     { "key": "enabled", "title": "Enable", "kind": "switch", "default": true },
     { "key": "hideSystem", "title": "Hide System Clock & Date", "kind": "switch", "default": true },

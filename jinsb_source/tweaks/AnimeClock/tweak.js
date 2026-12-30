@@ -23,7 +23,8 @@
   let lastHHMM = "";
   let lastSecParity = -1;
   let uiParent = null;
-  let ticks = 0;
+  let uiCreated = false;
+  let sysViewsCached = null;
 
   function loadOne(ch) {
     if (imgs[ch] || failed[ch]) return;
@@ -45,7 +46,7 @@
     failed[ch] = true;
   }
 
-  function getSystemViews() {
+  function collectSystemViews() {
     const out = [];
     const names = ["SBFLockScreenDateView", "CSProminentDisplayView", "CSProminentTimeView", "SBFLockScreenClockView"];
     for (let n = 0; n < names.length; n++) {
@@ -59,48 +60,16 @@
     return out;
   }
 
-  function hideRec(v, depth) {
-    if (!v || depth > 4) return;
-    if (container) {
-      try { if (v.isEqual_(container)) return; } catch (e) {}
-    }
-    try { v.setAlpha_(0); v.setHidden_(true); } catch (e) {}
-    try {
-      const subs = v.subviews();
-      const n = subs ? subs.count() : 0;
-      for (let i = 0; i < n; i++) hideRec(subs.objectAtIndex_(i), depth + 1);
-    } catch (e) {}
-  }
-
-  function hideSystemViews() {
-    if (!hideSystem) return;
-    const sys = getSystemViews();
-    for (let i = 0; i < sys.length; i++) {
-      const v = sys[i];
+  function hideSystemOnce() {
+    if (!hideSystem || sysViewsCached) return;
+    sysViewsCached = collectSystemViews();
+    for (let i = 0; i < sysViewsCached.length; i++) {
+      const v = sysViewsCached[i];
       if (uiParent) {
-        try {
-          if (v.isEqual_(uiParent)) {
-            const subs = v.subviews();
-            const n = subs ? subs.count() : 0;
-            for (let j = 0; j < n; j++) hideRec(subs.objectAtIndex_(j), 0);
-            continue;
-          }
-        } catch (e) {}
+        try { if (v.isEqual_(uiParent)) continue; } catch (e) {}
       }
-      hideRec(v, 0);
+      try { v.setAlpha_(0); v.setHidden_(true); } catch (e) {}
     }
-    if (uiParent && container) {
-      try { uiParent.bringSubviewToFront_(container); } catch (e) {}
-    }
-  }
-
-  function getParent() {
-    const sys = getSystemViews();
-    for (let i = 0; i < sys.length; i++) {
-      try { const s = sys[i].superview ? sys[i].superview() : null; if (s) return s; } catch (e) {}
-    }
-    try { const w = views("SBCoverSheetWindow"); if (w && w.length) return w[0]; } catch (e) {}
-    return null;
   }
 
   function createUI(parent) {
@@ -145,41 +114,34 @@
       if (i === 1) { colonView.setFrame_([x, posY, colW, digitSize]); x += colW + gap; }
     }
     if (dateLabel) dateLabel.setFrame_([cx - 160, posY - Math.round(digitSize * 0.55), 320, 30]);
+
+    hideSystemOnce();
+    uiCreated = true;
   }
 
-  function tick() {
-    ticks++;
+  function updateUI() {
     const now = new Date();
     const hh = String(now.getHours()).padStart(2, "0");
     const mm = String(now.getMinutes()).padStart(2, "0");
     const hhmm = hh + ":" + mm;
     const chars = [hh[0], hh[1], mm[0], mm[1]];
 
-    let toLoad = null;
-    for (let i = 0; i < chars.length; i++) {
-      if (!imgs[chars[i]] && !failed[chars[i]]) { toLoad = chars[i]; break; }
-    }
-    if (!toLoad && !imgs[":"] && !failed[":"]) toLoad = ":";
-    if (!toLoad) {
-      for (let i = 0; i < ALL_CHARS.length; i++) {
-        if (!imgs[ALL_CHARS[i]] && !failed[ALL_CHARS[i]]) { toLoad = ALL_CHARS[i]; break; }
+    if (!uiCreated) {
+      let ready = !!imgs[":"];
+      for (let i = 0; i < 4; i++) if (!imgs[chars[i]]) ready = false;
+      if (!ready) return;
+
+      const sys = collectSystemViews();
+      let parent = null;
+      for (let i = 0; i < sys.length; i++) {
+        try { const s = sys[i].superview ? sys[i].superview() : null; if (s) { parent = s; break; } } catch (e) {}
       }
-    }
-    if (toLoad) loadOne(toLoad);
-
-    let ready = !!imgs[":"];
-    for (let i = 0; i < 4; i++) if (!imgs[chars[i]]) ready = false;
-    if (!ready) return;
-
-    if (!container || ticks % 5 === 0 || !uiParent) {
-      const parent = getParent();
-      if (parent) {
-        if (!container || !parent.viewWithTag_(TAG)) createUI(parent);
+      if (!parent) {
+        try { const w = views("SBCoverSheetWindow"); if (w && w.length) parent = w[0]; } catch (e) {}
       }
+      if (!parent) return;
+      createUI(parent);
     }
-    if (!container) return;
-
-    hideSystemViews();
 
     if (hhmm !== lastHHMM) {
       lastHHMM = hhmm;
@@ -206,6 +168,29 @@
     }
   }
 
+  function tick() {
+    const now = new Date();
+    const hh = String(now.getHours()).padStart(2, "0");
+    const mm = String(now.getMinutes()).padStart(2, "0");
+    const chars = [hh[0], hh[1], mm[0], mm[1]];
+
+    if (!uiCreated) {
+      let toLoad = null;
+      for (let i = 0; i < chars.length; i++) {
+        if (!imgs[chars[i]] && !failed[chars[i]]) { toLoad = chars[i]; break; }
+      }
+      if (!toLoad && !imgs[":"] && !failed[":"]) toLoad = ":";
+      if (!toLoad) {
+        for (let i = 0; i < ALL_CHARS.length; i++) {
+          if (!imgs[ALL_CHARS[i]] && !failed[ALL_CHARS[i]]) { toLoad = ALL_CHARS[i]; break; }
+        }
+      }
+      if (toLoad) loadOne(toLoad);
+    }
+
+    updateUI();
+  }
+
   tick();
   if (typeof every === "function") {
     every(1000, function() { tick(); });
@@ -225,8 +210,11 @@
   }
 
   safeHook("SBFLockScreenDateView", "setDate:", function(self) {
-    if (hideSystem) hideRec(self, 0);
-    if (uiParent && container) { try { uiParent.bringSubviewToFront_(container); } catch (e) {} }
-    tick();
+    if (hideSystem) {
+      try { self.setAlpha_(0); self.setHidden_(true); } catch (e) {}
+    }
+    if (uiParent && container) {
+      try { uiParent.bringSubviewToFront_(container); } catch (e) {}
+    }
   });
 })();
