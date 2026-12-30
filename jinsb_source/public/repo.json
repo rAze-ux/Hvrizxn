@@ -5,12 +5,12 @@
   {
    "id": "hvrizxn.animeclock",
    "name": "Anime Clock",
-   "version": "2.0.1",
+   "version": "2.1.0",
    "author": "rAze-ux",
-   "description": "Аниме-часы с безопасным fallback",
+   "description": "Аниме-часы (FlexClock Anime)",
    "section": "Clock",
-   "file": "packages/hvrizxn.animeclock-2.0.1.json",
-   "sha256": "49c0e8b84ee97ccfb19ae5b9efc5ef0c803b0ae905b7da79532e0a4fca063e9b"
+   "file": "packages/hvrizxn.animeclock-2.1.0.json",
+   "sha256": "dd9df3152fd724ffe22bcd91b5ccbfdc7c20fd642d1b86e50a6fd27527499c8f"
   },
   {
    "id": "hvrizxn.cylinder",

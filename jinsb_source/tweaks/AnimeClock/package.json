@@ -1,15 +1,14 @@
 {
   "id": "hvrizxn.animeclock",
   "name": "Anime Clock",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "author": "rAze-ux",
   "section": "Clock",
-  "description": "Аниме-часы с безопасным fallback",
+  "description": "Аниме-часы (FlexClock Anime)",
   "prefs": [
     { "key": "enabled", "title": "Enable", "kind": "switch", "default": true },
-    { "key": "hideSystem", "title": "Hide System Clock (only after GIFs load)", "kind": "switch", "default": false },
+    { "key": "hideSystem", "title": "Hide System Clock", "kind": "switch", "default": false },
     { "key": "showDate", "title": "Show Date", "kind": "switch", "default": true },
-    { "key": "use24h", "title": "24-Hour Clock", "kind": "switch", "default": true },
     { "key": "digitSize", "title": "Digit Size", "kind": "slider", "default": 68, "min": 40, "max": 120 },
     { "key": "posY", "title": "Position Y", "kind": "slider", "default": 190, "min": 60, "max": 450 }
   ]
