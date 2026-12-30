@@ -19,8 +19,10 @@
   ];
 
   const imgs = {}, failed = {}, queue = ["0","1","2","3","4","5","6","7","8","9",":"];
-  let container = null, dateLabel = null, colonView = null;
+  let container = null, dateLabel = null, textLabel = null, colonView = null;
   const digitViews = [null, null, null, null];
+  let systemHidden = false;
+  let lastTick = 0;
 
   function loadOne(ch) {
     if (imgs[ch] || failed[ch]) return;
@@ -34,12 +36,10 @@
         const data = cls("NSData").dataWithContentsOfURL_(url);
         if (!data) continue;
         let img = null;
-        try {
-          if (cls("UIImage").respondsToSelector_(cls("NSSelectorFromString")("animatedImageWithData:"))) {
-            img = cls("UIImage").animatedImageWithData_(data);
-          }
-        } catch (e) {}
-        if (!img) img = cls("UIImage").imageWithData_(data);
+        try { img = cls("UIImage").animatedImageWithData_(data); } catch (e) {}
+        if (!img) {
+          try { img = cls("UIImage").imageWithData_(data); } catch (e) {}
+        }
         if (img) {
           imgs[ch] = img;
           log("AnimeClock load ok: " + ch + " base " + i);
@@ -51,14 +51,6 @@
     }
     failed[ch] = true;
     log("AnimeClock load fail: " + ch);
-  }
-
-  function isKindName(v, name) {
-    try {
-      const c = cls(name);
-      if (!c || !v) return false;
-      return !!v.isKindOfClass_(c);
-    } catch (e) { return false; }
   }
 
   function getSystemViews() {
@@ -90,6 +82,7 @@
         sys[i].setHidden_(true);
       } catch (e) {}
     }
+    systemHidden = true;
   }
 
   function getParent() {
@@ -128,6 +121,13 @@
       container.addSubview_(dateLabel);
     }
 
+    textLabel = cls("UILabel").alloc().init();
+    textLabel.setBackgroundColor_(cls("UIColor").clearColor());
+    textLabel.setTextColor_(cls("UIColor").whiteColor());
+    textLabel.setTextAlignment_(1);
+    textLabel.setFont_(cls("UIFont").boldSystemFontOfSize_(digitSize));
+    container.addSubview_(textLabel);
+
     for (let i = 0; i < 4; i++) {
       digitViews[i] = cls("UIImageView").alloc().init();
       digitViews[i].setBackgroundColor_(cls("UIColor").clearColor());
@@ -155,6 +155,7 @@
         x += colW + gap;
       }
     }
+    textLabel.setFrame_([cx - 160, posY, 320, digitSize + 10]);
     if (dateLabel) {
       dateLabel.setFrame_([cx - 160, posY - Math.round(digitSize * 0.55), 320, 30]);
     }
@@ -167,6 +168,10 @@
   }
 
   function tick() {
+    const nowMs = Date.now();
+    if (nowMs - lastTick < 200) return;
+    lastTick = nowMs;
+
     pumpOne();
 
     const now = new Date();
@@ -177,6 +182,8 @@
     const parent = getParent();
     if (!parent) return;
     if (!container || !parent.viewWithTag_(TAG)) createUI(parent);
+
+    if (hideSystem && !systemHidden) hideSystemViews();
 
     let loaded = 0;
     for (let i = 0; i < 4; i++) {
@@ -194,19 +201,43 @@
     }
 
     if (loaded === 4 && imgs[":"]) {
-      hideSystemViews();
-      if (dateLabel && showDate) {
-        const d = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
-        const m = ["January","February","March","April","May","June","July","August","September","October","November","December"];
-        dateLabel.setText_(d[now.getDay()] + ", " + now.getDate() + ". " + m[now.getMonth()]);
-      }
+      textLabel.setHidden_(true);
+    } else {
+      textLabel.setHidden_(false);
+      textLabel.setText_(hh + ":" + mm);
+    }
+
+    if (dateLabel && showDate) {
+      const d = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+      const m = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+      dateLabel.setText_(d[now.getDay()] + ", " + now.getDate() + ". " + m[now.getMonth()]);
     }
   }
 
   tick();
+
   if (typeof every === "function") {
     every(500, function() { tick(); });
-  } else if (typeof setInterval === "function") {
-    setInterval(tick, 500);
   }
+
+  function safeHook(clsName, selName, cb) {
+    try {
+      const c = cls(clsName);
+      if (!c) return;
+      hook(clsName, selName, function(self, orig) {
+        let res;
+        try { res = orig(); } catch (e) {}
+        try { cb(self, res); } catch (e) {}
+        return res;
+      });
+    } catch (e) {}
+  }
+
+  safeHook("SpringBoard", "_updateClock", tick);
+  safeHook("SpringBoard", "updateClock", tick);
+  safeHook("SBLockScreenManager", "_updateClock", tick);
+  safeHook("SBFLockScreenDateView", "setTime:", tick);
+  safeHook("SBFLockScreenDateView", "setDate:", tick);
+  safeHook("CSProminentTimeView", "setTime:", tick);
+  safeHook("CSProminentDisplayView", "setTime:", tick);
 })();
