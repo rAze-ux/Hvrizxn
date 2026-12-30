@@ -5,12 +5,12 @@
   {
    "id": "hvrizxn.animeclock",
    "name": "Anime Clock",
-   "version": "3.0.0",
+   "version": "3.1.0",
    "author": "rAze-ux",
-   "description": "Аниме-часы на локскрине (base64 GIF)",
+   "description": "Аниме-часы на локскрине (ленивая загрузка GIF по одному)",
    "section": "Clock",
-   "file": "packages/hvrizxn.animeclock-3.0.0.json",
-   "sha256": "88dfba53c702c529f3d185da53fee935e07525d7f2bdb61d340a904f8d922183"
+   "file": "packages/hvrizxn.animeclock-3.1.0.json",
+   "sha256": "cae80f00bbfd3c9578a7b63a0a39c5d5246e02f238c25b612e0875424c752248"
   },
   {
    "id": "hvrizxn.cylinder",
