@@ -1,6 +1,6 @@
 // @name Anime Clock
 // @id hvrizxn.animeclock
-// @version 2.0.0
+// @version 2.0.1
 // @author rAze-ux
 
 (() => {
@@ -8,100 +8,115 @@
     try { if (typeof pref === "function") { const v = pref(key); if (v !== undefined && v !== null) return v; } } catch (e) {}
     return def;
   }
-
   if (!getPref("enabled", true)) return;
   if (typeof device === "undefined") return;
 
+  const hideSystem = !!getPref("hideSystem", false);
   const showDate = !!getPref("showDate", true);
   const use24h = !!getPref("use24h", true);
   const digitSize = Number(getPref("digitSize", 68)) || 68;
-  const posY = Number(getPref("posY", 170)) || 170;
+  const posY = Number(getPref("posY", 190)) || 190;
 
-  const BASES_ANIMATED = [
+  const BASES = [
     "https://cdn.jsdelivr.net/gh/tr3tol/FlexClock@main/layout/Library/Application%20Support/FlexClock/Packs/Anime.flexpack/animated",
-    "https://raw.githubusercontent.com/tr3tol/FlexClock/main/layout/Library/Application%20Support/FlexClock/Packs/Anime.flexpack/animated"
-  ];
-  const BASES_STATIC = [
+    "https://raw.githubusercontent.com/tr3tol/FlexClock/main/layout/Library/Application%20Support/FlexClock/Packs/Anime.flexpack/animated",
     "https://cdn.jsdelivr.net/gh/tr3tol/FlexClock@main/layout/Library/Application%20Support/FlexClock/Packs/Anime.flexpack/static",
     "https://raw.githubusercontent.com/tr3tol/FlexClock/main/layout/Library/Application%20Support/FlexClock/Packs/Anime.flexpack/static"
   ];
 
   const images = {};
   const failed = {};
-  const loadQueue = [];
+  const queue = [];
   let loading = false;
+  let systemHidden = false;
   const TAG = 0x414E494D;
 
-  function tryLoadURL(urlStr) {
-    try {
-      const url = cls("NSURL").URLWithString_(urlStr);
-      if (!url) return null;
-      const data = cls("NSData").dataWithContentsOfURL_(url);
-      if (!data) return null;
-      const img = cls("UIImage").imageWithData_(data);
-      return img || null;
-    } catch (e) { return null; }
-  }
-
-  function loadCharNow(ch) {
+  function loadOne(ch) {
     if (images[ch] || failed[ch]) return images[ch] || null;
-    const extA = (ch === ":") ? "colon.gif" : (ch + ".gif");
-    const extS = (ch === ":") ? "colon.png" : (ch + ".png");
+    const fileNameGif = ch === ":" ? "colon.gif" : (ch + ".gif");
+    const fileNamePng = ch === ":" ? "colon.png" : (ch + ".png");
 
-    for (let i = 0; i < BASES_ANIMATED.length; i++) {
-      const img = tryLoadURL(BASES_ANIMATED[i] + "/" + extA);
-      if (img) { images[ch] = img; return img; }
-    }
-    for (let i = 0; i < BASES_STATIC.length; i++) {
-      const img = tryLoadURL(BASES_STATIC[i] + "/" + extS);
-      if (img) { images[ch] = img; return img; }
+    for (let i = 0; i < BASES.length; i++) {
+      const isStatic = i >= 2;
+      const urlStr = BASES[i] + "/" + (isStatic ? fileNamePng : fileNameGif);
+      try {
+        const url = cls("NSURL").URLWithString_(urlStr);
+        if (!url) continue;
+        const data = cls("NSData").dataWithContentsOfURL_(url);
+        if (!data) continue;
+        const img = cls("UIImage").imageWithData_(data);
+        if (img) {
+          images[ch] = img;
+          log("AnimeClock load ok: " + ch + " from base " + i);
+          return img;
+        }
+      } catch (e) {
+        log("AnimeClock load err " + ch + ": " + e);
+      }
     }
     failed[ch] = true;
+    log("AnimeClock load fail: " + ch);
     return null;
   }
 
-  function enqueueLoad(ch) {
+  function enqueue(ch) {
     if (images[ch] || failed[ch]) return;
-    if (loadQueue.indexOf(ch) >= 0) return;
-    loadQueue.push(ch);
-    pumpQueue();
+    if (queue.indexOf(ch) >= 0) return;
+    queue.push(ch);
+    pump();
   }
 
-  function pumpQueue() {
-    if (loading || loadQueue.length === 0) return;
+  function pump() {
+    if (loading || !queue.length) return;
     loading = true;
-    const ch = loadQueue.shift();
+    const ch = queue.shift();
     setTimeout(() => {
-      try { loadCharNow(ch); } catch (e) { log("AnimeClock load err: " + e); }
+      try { loadOne(ch); } catch (e) { log("AnimeClock pump err: " + e); }
       loading = false;
-      pumpQueue();
-    }, 120);
+      pump();
+    }, 150);
   }
 
-  function getLockParent() {
+  function getSystemClockViews() {
+    const out = [];
     try {
-      const dvs = views("SBFLockScreenDateView");
-      if (dvs && dvs.length) {
-        const dv = dvs[0];
-        try { dv.setAlpha_(0); } catch (e) {}
-        const sup = dv.superview ? dv.superview() : null;
+      const a = views("SBFLockScreenDateView");
+      if (a && a.length) for (let i = 0; i < a.length; i++) out.push(a[i]);
+    } catch (e) {}
+    try {
+      const b = views("CSProminentTimeView");
+      if (b && b.length) for (let i = 0; i < b.length; i++) out.push(b[i]);
+    } catch (e) {}
+    return out;
+  }
+
+  function getParent() {
+    const sys = getSystemClockViews();
+    for (let i = 0; i < sys.length; i++) {
+      try {
+        const sup = sys[i].superview ? sys[i].superview() : null;
         if (sup) return sup;
-      }
-      const pViews = views("CSProminentTimeView");
-      if (pViews && pViews.length) {
-        const pv = pViews[0];
-        try { pv.setHidden_(true); } catch (e) {}
-        const sup2 = pv.superview ? pv.superview() : null;
-        if (sup2) return sup2;
-      }
+      } catch (e) {}
+    }
+    try {
       const wins = views("SBCoverSheetWindow");
       if (wins && wins.length) return wins[0];
+    } catch (e) {}
+    try {
+      const app = cls("UIApplication").sharedApplication();
+      const wins = app.windows();
+      for (let i = 0; i < wins.count(); i++) {
+        const w = wins.objectAtIndex_(i);
+        const s = String(w.description());
+        if (s.indexOf("SBCoverSheet") >= 0 || s.indexOf("LockScreen") >= 0) return w;
+      }
     } catch (e) {}
     return null;
   }
 
   let container = null;
   let dateLabel = null;
+  let textClockLabel = null;
   let colonView = null;
   const digitViews = [null, null, null, null];
 
@@ -114,17 +129,17 @@
     let x = cx - totalW / 2;
 
     for (let i = 0; i < 4; i++) {
-      if (!digitViews[i]) continue;
-      digitViews[i].setFrame_([x, posY, digitSize, digitSize]);
-      x += digitSize + gap;
-      if (i === 1) {
-        if (colonView) colonView.setFrame_([x, posY, colonW, digitSize]);
-        x += colonW + gap;
+      if (digitViews[i]) {
+        digitViews[i].setFrame_([x, posY, digitSize, digitSize]);
+        x += digitSize + gap;
+        if (i === 1) {
+          if (colonView) colonView.setFrame_([x, posY, colonW, digitSize]);
+          x += colonW + gap;
+        }
       }
     }
-    if (dateLabel) {
-      dateLabel.setFrame_([cx - 160, posY - Math.round(digitSize * 0.55), 320, 30]);
-    }
+    if (dateLabel) dateLabel.setFrame_([cx - 160, posY - Math.round(digitSize * 0.55), 320, 30]);
+    if (textClockLabel) textClockLabel.setFrame_([cx - 160, posY, 320, Math.round(digitSize * 1.2)]);
   }
 
   function createContainer(parent) {
@@ -148,24 +163,33 @@
       container.addSubview_(dateLabel);
     }
 
+    textClockLabel = cls("UILabel").alloc().init();
+    textClockLabel.setBackgroundColor_(cls("UIColor").clearColor());
+    textClockLabel.setTextColor_(cls("UIColor").whiteColor());
+    textClockLabel.setTextAlignment_(1);
+    textClockLabel.setFont_(cls("UIFont").boldSystemFontOfSize_(digitSize));
+    container.addSubview_(textClockLabel);
+
     for (let i = 0; i < 4; i++) {
       digitViews[i] = cls("UIImageView").alloc().init();
       digitViews[i].setBackgroundColor_(cls("UIColor").clearColor());
+      digitViews[i].setHidden_(true);
       container.addSubview_(digitViews[i]);
     }
 
     colonView = cls("UIImageView").alloc().init();
     colonView.setBackgroundColor_(cls("UIColor").clearColor());
+    colonView.setHidden_(true);
     container.addSubview_(colonView);
 
     parent.addSubview_(container);
+    try { parent.bringSubviewToFront_(container); } catch (e) {}
     applyLayout();
   }
 
   function updateTime() {
-    const parent = getLockParent();
+    const parent = getParent();
     if (!parent) return;
-
     if (!container || !parent.viewWithTag_(TAG)) {
       createContainer(parent);
     }
@@ -177,15 +201,37 @@
     const mm = String(now.getMinutes()).padStart(2, "0");
     const chars = [hh[0], hh[1], mm[0], mm[1]];
 
+    let loadedCount = 0;
     for (let i = 0; i < 4; i++) {
       const ch = chars[i];
-      if (!images[ch]) enqueueLoad(ch);
-      if (images[ch] && digitViews[i]) digitViews[i].setImage_(images[ch]);
+      if (!images[ch]) enqueue(ch);
+      if (images[ch] && digitViews[i]) {
+        digitViews[i].setImage_(images[ch]);
+        digitViews[i].setHidden_(false);
+        loadedCount++;
+      }
     }
-    if (!images[":"]) enqueueLoad(":");
+    if (!images[":"]) enqueue(":");
     if (images[":"] && colonView) {
-      colonView.setImage_(images[":"]);
+      colonView.setImage_(images[":"] ? images[":"] : null);
+      colonView.setHidden_(false);
       colonView.setAlpha_((now.getSeconds() % 2 === 0) ? 1.0 : 0.2);
+    }
+
+    if (loadedCount === 4) {
+      if (textClockLabel) textClockLabel.setHidden_(true);
+      if (hideSystem && !systemHidden) {
+        const sys = getSystemClockViews();
+        for (let i = 0; i < sys.length; i++) {
+          try { sys[i].setAlpha_(0); sys[i].setHidden_(true); } catch (e) {}
+        }
+        systemHidden = true;
+      }
+    } else {
+      if (textClockLabel) {
+        textClockLabel.setHidden_(false);
+        textClockLabel.setText_((use24h ? hh : hh) + ":" + mm);
+      }
     }
 
     if (dateLabel && showDate) {
