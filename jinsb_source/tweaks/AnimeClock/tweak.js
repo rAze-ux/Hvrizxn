@@ -1,6 +1,6 @@
 // @name Anime Clock
 // @id hvrizxn.animeclock
-// @version 2.0.1
+// @version 2.0.2
 // @author rAze-ux
 
 (() => {
@@ -63,18 +63,22 @@
     if (images[ch] || failed[ch]) return;
     if (queue.indexOf(ch) >= 0) return;
     queue.push(ch);
-    pump();
   }
 
-  function pump() {
+  function pumpQueue() {
     if (loading || !queue.length) return;
     loading = true;
     const ch = queue.shift();
-    setTimeout(() => {
+
+    let ticks = 0;
+    const timer = setInterval(() => {
+      ticks++;
+      if (ticks < 3) return;
+      clearInterval(timer);
       try { loadOne(ch); } catch (e) { log("AnimeClock pump err: " + e); }
       loading = false;
-      pump();
-    }, 150);
+      pumpQueue();
+    }, 50);
   }
 
   function getSystemClockViews() {
@@ -213,7 +217,7 @@
     }
     if (!images[":"]) enqueue(":");
     if (images[":"] && colonView) {
-      colonView.setImage_(images[":"] ? images[":"] : null);
+      colonView.setImage_(images[":"]);
       colonView.setHidden_(false);
       colonView.setAlpha_((now.getSeconds() % 2 === 0) ? 1.0 : 0.2);
     }
@@ -239,6 +243,8 @@
       const months = ["January","February","March","April","May","June","July","August","September","October","November","December"];
       dateLabel.setText_(days[now.getDay()] + ", " + now.getDate() + ". " + months[now.getMonth()]);
     }
+
+    pumpQueue();
   }
 
   updateTime();

@@ -10,7 +10,7 @@
    "description": "Аниме-часы с безопасным fallback",
    "section": "Clock",
    "file": "packages/hvrizxn.animeclock-2.0.1.json",
-   "sha256": "5693aa00339d3d57254ff6189026bc995a40e143ae75f6fea6ba9465a4d4e892"
+   "sha256": "49c0e8b84ee97ccfb19ae5b9efc5ef0c803b0ae905b7da79532e0a4fca063e9b"
   },
   {
    "id": "hvrizxn.cylinder",
