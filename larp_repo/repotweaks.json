@@ -1,0 +1,51 @@
+{
+  "repoName": "Hvrizxn Larp Tweaks",
+  "author": "rAze-ux",
+  "tweaks": [
+    {
+      "id": "hvrizxn.2nd",
+      "name": "2nd",
+      "description": "Секунды в статус-баре",
+      "version": "1.0.0",
+      "symbol": "clock",
+      "author": "rAze-ux",
+      "scriptURL": "https://raw.githubusercontent.com/rAze-ux/Hvrizxn/main/larp_repo/2nd.js"
+    },
+    {
+      "id": "hvrizxn.atria",
+      "name": "Atria",
+      "description": "Скрытие подписей иконок и настройка дока",
+      "version": "1.0.0",
+      "symbol": "square.grid.2x2",
+      "author": "rAze-ux",
+      "scriptURL": "https://raw.githubusercontent.com/rAze-ux/Hvrizxn/main/larp_repo/atria.js"
+    },
+    {
+      "id": "hvrizxn.cylinder",
+      "name": "Cylinder",
+      "description": "3D-эффект иконок (Cylinder)",
+      "version": "1.0.0",
+      "symbol": "cube",
+      "author": "rAze-ux",
+      "scriptURL": "https://raw.githubusercontent.com/rAze-ux/Hvrizxn/main/larp_repo/cylinder.js"
+    },
+    {
+      "id": "hvrizxn.milkyway",
+      "name": "MilkyWay",
+      "description": "Звёздный/частичный эффект на рабочем столе",
+      "version": "1.0.0",
+      "symbol": "sparkles",
+      "author": "rAze-ux",
+      "scriptURL": "https://raw.githubusercontent.com/rAze-ux/Hvrizxn/main/larp_repo/milkyway.js"
+    },
+    {
+      "id": "hvrizxn.nethud",
+      "name": "NetHUD",
+      "description": "HUD-индикатор поверх SpringBoard",
+      "version": "1.0.0",
+      "symbol": "wifi",
+      "author": "rAze-ux",
+      "scriptURL": "https://raw.githubusercontent.com/rAze-ux/Hvrizxn/main/larp_repo/nethud.js"
+    }
+  ]
+}
