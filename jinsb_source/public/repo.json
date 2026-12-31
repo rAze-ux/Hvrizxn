@@ -5,12 +5,12 @@
   {
    "id": "hvrizxn.animeclock",
    "name": "Anime Clock",
-   "version": "4.0.0",
+   "version": "4.1.0",
    "author": "rAze-ux",
-   "description": "Аниме-часы на локскрине (GIF FlexClock, без лагов)",
+   "description": "Аниме-часы на локскрине (без setInterval, обновление через хуки)",
    "section": "Clock",
-   "file": "packages/hvrizxn.animeclock-4.0.0.json",
-   "sha256": "c9d6457db93f99af72fce5f0a9d6b5dc0c87e32639fa7c96e6fda702b3b46dcd"
+   "file": "packages/hvrizxn.animeclock-4.1.0.json",
+   "sha256": "8e481bfa88d36ffb42444af69de9f18e6fbae88c51761d7f3ae0cdc3211b60a4"
   },
   {
    "id": "hvrizxn.cylinder",

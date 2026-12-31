@@ -1,15 +1,15 @@
 {
   "id": "hvrizxn.animeclock",
   "name": "Anime Clock",
-  "version": "4.0.0",
+  "version": "4.1.0",
   "author": "rAze-ux",
   "section": "Clock",
-  "description": "Аниме-часы на локскрине (GIF FlexClock, без лагов)",
+  "description": "Аниме-часы на локскрине (без setInterval, обновление через хуки)",
   "prefs": [
     { "key": "enabled", "title": "Enable", "kind": "switch", "default": true },
     { "key": "hideSystem", "title": "Hide System Clock & Date", "kind": "switch", "default": true },
     { "key": "showDate", "title": "Show Date", "kind": "switch", "default": true },
     { "key": "digitSize", "title": "Digit Size", "kind": "slider", "default": 86, "min": 40, "max": 140 },
-    { "key": "posY", "title": "Position Y", "kind": "slider", "default": 180, "min": 60, "max": 450 }
+    { "key": "posY", "title": "Position Y", "kind": "slider", "default": 300, "min": 60, "max": 600 }
   ]
 }
