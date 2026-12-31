@@ -1,10 +1,5 @@
 {
     "packages":  [
-                     "Snow",
-                     "IconBounce",
-                     "Cylinder",
-                     "AnimeClock",
-                     "Gravity",
-                     "StatusBar"
+                     "AnimeClock"
                  ]
 }

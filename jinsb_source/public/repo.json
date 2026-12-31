@@ -1,6 +1,6 @@
 {
  "name": "Hvrizxn Tweaks",
- "description": "6 твиков для Jinsb (iOS 27)",
+ "description": "1 твик для Jinsb (iOS 27)",
  "packages": [
   {
    "id": "hvrizxn.animeclock",
@@ -11,66 +11,6 @@
    "section": "Clock",
    "file": "packages/hvrizxn.animeclock-4.3.0.json",
    "sha256": "28936e727ca493b0044a6f27e0b8c4b616f91870c7617258eeea3dd98b460ffb"
-  },
-  {
-   "id": "hvrizxn.cylinder",
-   "name": "Cylinder 3D",
-   "version": "1.0.0",
-   "author": "rAze-ux",
-   "description": "3D-эффект иконок",
-   "section": "Effects",
-   "file": "packages/hvrizxn.cylinder-1.0.0.json",
-   "sha256": "7c1cd278384136ad2d7ca35a6fee8f0a6b6c20a3bc0f8e98c608581fc97f58c9"
-  },
-  {
-   "id": "hvrizxn.duobar",
-   "name": "DuoBar Safe",
-   "version": "1.0.1",
-   "author": "rAze-ux",
-   "description": "Безопасный индикатор батареи/Wi-Fi/сети без layoutSubviews-хука",
-   "section": "Status Bar",
-   "file": "packages/hvrizxn.duobar-1.0.1.json",
-   "sha256": "aef1441f3a01d7a40607f25241e801bd9bd0ae773eecc16e3daf6c0e722de610"
-  },
-  {
-   "id": "hvrizxn.gravity",
-   "name": "Gravity Effect",
-   "version": "1.0.0",
-   "author": "rAze-ux",
-   "description": "Эффект гравитации",
-   "section": "Effects",
-   "file": "packages/hvrizxn.gravity-1.0.0.json",
-   "sha256": "233f2859b453034a58075e5eebdee37b373769282c9e59b8275fab243c62a624"
-  },
-  {
-   "id": "hvrizxn.iconbounce",
-   "name": "Icon Bounce",
-   "version": "1.0.0",
-   "author": "rAze-ux",
-   "description": "Отскакивающие иконки",
-   "section": "Effects",
-   "file": "packages/hvrizxn.iconbounce-1.0.0.json",
-   "sha256": "80046ffddfc7a5c0abe50a09488aa80f762fdba8b47d2e1890fcaedbec24ad27"
-  },
-  {
-   "id": "hvrizxn.snow",
-   "name": "Home Screen Snow",
-   "version": "1.0.0",
-   "author": "rAze-ux",
-   "description": "Снег на домашнем экране",
-   "section": "Effects",
-   "file": "packages/hvrizxn.snow-1.0.0.json",
-   "sha256": "cd778939ceae7a290eaaf902c78dbd2e8bcc0bb5ec54d0406651de4592764d15"
-  },
-  {
-   "id": "hvrizxn.statusbar",
-   "name": "Status Bar Color",
-   "version": "1.0.0",
-   "author": "rAze-ux",
-   "description": "Цвет статус-бара",
-   "section": "Status Bar",
-   "file": "packages/hvrizxn.statusbar-1.0.0.json",
-   "sha256": "1f7bb5bb7990a11cb634b97555df3a129c51a7b443437403ac22bbcb04ac1dcd"
   }
  ]
 }
