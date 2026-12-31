@@ -1,7 +1,7 @@
 {
   "id": "hvrizxn.animeclock",
   "name": "Anime Clock",
-  "version": "5.0.2",
+  "version": "5.0.3",
   "author": "rAze-ux",
   "section": "Clock",
   "description": "Аниме-часы AniTime 1.0.3 на экране блокировки: живая GIF-анимация спрайтов (нативная + раскадровка в JS), дата, 12/24 ч, кэш спрайтов на диск. Объединение AnimeClock 4.4.0 и AniTime-Source 1.0.3.",
@@ -14,6 +14,6 @@
     { "key": "yOffset", "title": "Vertical Offset (pt)", "kind": "slider", "default": 0, "min": -120, "max": 120, "step": 5 },
     { "key": "hideSystem", "title": "Hide System Clock & Date", "kind": "switch", "default": true },
     { "key": "showDate", "title": "Show Date", "kind": "switch", "default": true },
-    { "key": "", "title": "Цифры стоят на месте системных часов — поворот и разные устройства не ломают позицию. Спрайты — оригинальные GIF из AniTime 1.0.3 (AniTime6/FlexClock HD 90x200 или LSClock SD 45x100), скачиваются один раз и кэшируются. Смена Hide System после отключения вступит в силу после респринга.", "kind": "note" }
+    { "key": "", "title": "Цифры стоят на месте системных часов. Спрайты — оригинальные GIF из AniTime 1.0.3 (HD 90x200 или SD 45x100), скачиваются один раз и кэшируются. Смена Hide System после отключения вступит в силу после респринга.", "kind": "note" }
   ]
 }

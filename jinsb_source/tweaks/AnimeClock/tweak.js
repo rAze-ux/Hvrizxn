@@ -1,17 +1,20 @@
-// AnimeClock 5.0.2 - hybrid of two AniTime ports for jinsb (iOS 27):
+// AnimeClock 5.0.3 - hybrid of two AniTime ports for jinsb (iOS 27):
 //  - AniTime-Source 1.0.3 (urzex-cool): layout hooks, container-relative layout, after(0) scheduling,
 //    every(1) minute timer, onPrefs/onSwitch, whenGone cleanup
 //  - AnimeClock 4.4.0 (hvrizhn): in-JS GIF frame splitting, date label, prefs, stock-class sweep
-// What the device log taught this version (iPhone18,2, iOS 27.0.1):
+// What the device log taught this version (iPhone18,2, iOS 26/27):
+//  - the split GIFs were BROKEN: the graphic control extension was emitted one byte short
+//    (the transparent-color index was dropped), so UIImage imageWithData: refused every frame.
+//    All 4 GCE data bytes are now copied verbatim - the frames decode (verified with a real decoder);
 //  - proxy objects are NOT stable between bridge calls: identity comparison never matches. Clock
-//    bookkeeping is now identity-free: our view is found with viewWithTag: and carries its id in
+//    bookkeeping is identity-free: our view is found with viewWithTag: and carries its id in
 //    accessibilityLabel; the sweep protects a view simply by asking whether it contains our tag;
-//  - SBFLockScreenDateView is FULLSCREEN (440x956); the stock clock lives in a CSProminent* view
-//    inside it - the clock is mounted there, over the stock glyphs;
-//  - iOS 27 makes new date views constantly: clocks are pruned when their view leaves the window,
-//    the old cap used to eat the live one;
-//  - a copied NSArray comes back as a plain JS array: images().count() never worked, so the native
-//    animated UIImage was never detected (the GIFs played static);
+//  - the date view AND its CSProminentDisplayView are BOTH fullscreen (440x956): mounting there
+//    put the clock mid-screen. The mount is now the biggest text-ish view near the top (the stock
+//    time glyphs), and a fullscreen mount positions the clock at the stock clock's height;
+//  - iOS 27 makes new date views constantly: entries are trimmed by count, never by window checks
+//    (view.window was false on a live clock once - it froze the updates);
+//  - a copied NSArray comes back as a plain JS array: images().count() never worked;
 //  - no heavy work inside a hook (that is what watchdog-killed SpringBoard / respringed the device).
 (() => {
   const TAG = 0x414E494D; // "ANIM"
@@ -112,7 +115,10 @@
       if (b === 0x21) {
         const label = bytes[i + 1];
         if (label === 0xF9 && bytes[i + 2] >= 4) {
-          pendingGCE = { packed: bytes[i + 3], delay: bytes[i + 4] | (bytes[i + 5] << 8) };
+          // all 4 GCE data bytes: flags, delay lo/hi, transparent color index
+          // (dropping the 4th byte desynced the block and made the frame GIF undecodable)
+          pendingGCE = { g: [bytes[i + 3], bytes[i + 4], bytes[i + 5], bytes[i + 6]],
+                         delay: bytes[i + 4] | (bytes[i + 5] << 8) };
         }
         let j = i + 2;
         while (j < n && bytes[j] !== 0x00) j += 1 + bytes[j];
@@ -134,12 +140,12 @@
         if (j >= n) break;
         const dataEnd = j;
         j += 1;
-        const gce = pendingGCE || { packed: 0, delay: 10 };
+        const gce = pendingGCE || { g: [0, 10, 0, 0], delay: 10 };
         pendingGCE = null;
         const out = [];
         for (let k = 0; k < 13; k++) out.push(bytes[k]);
         for (let k = 0; k < gctLen; k++) out.push(bytes[13 + k]);
-        out.push(0x21, 0xF9, 0x04, gce.packed, gce.delay & 0xFF, (gce.delay >> 8) & 0xFF, 0x00);
+        out.push(0x21, 0xF9, 0x04, gce.g[0], gce.g[1], gce.g[2], gce.g[3], 0x00);
         for (let k = idStart; k < idStart + 10; k++) out.push(bytes[k]);
         for (let k = 0; k < lctLen; k++) out.push(bytes[idStart + 10 + k]);
         out.push(minCode);
@@ -339,6 +345,8 @@
   const clocks = [];
   let clockSeq = 0;
   let tickCount = 0;
+  let DW = 400, DH = 800; // screen size, for what counts as "fullscreen"
+  try { DW = Number(device.width) || 400; DH = Number(device.height) || 800; } catch (e) {}
 
   function classNameOf(v) { try { return String(v.class()); } catch (e) { return "?"; } }
   // a view we must never hide: it has our tag, or one of our clocks is inside its subtree
@@ -357,8 +365,44 @@
     return true;
   }
 
-  // the stock clock container inside the date view (iOS 27: the date view is fullscreen,
-  // the clock area is a CSProminent* view inside it); bounded search, no identity needed
+  // The mount point: the stock clock area. On this iOS the date view AND its CSProminentDisplayView
+  // are both fullscreen, so class names alone point nowhere - look for the biggest text-ish view in
+  // the top half (the time glyphs), then the clock container classes, then the host itself.
+  function findMountPoint(host) {
+    let best = null, bestArea = 0;
+    const stack = [[host, 0]];
+    let seen = 0;
+    while (stack.length > 0 && seen < 64) {
+      const pair = stack.pop();
+      const v = pair[0], d = pair[1];
+      if (!v || d > 5) continue;
+      seen++;
+      let subs = [];
+      try { subs = v.subviews() || []; } catch (e) {}
+      for (let i = 0; i < subs.length && i < 16; i++) {
+        const s = subs[i];
+        if (!s) continue;
+        if (d < 5) stack.push([s, d + 1]);
+        if (isProtectedView(s)) continue; // ours already
+        const cn = classNameOf(s);
+        const textish = cn.indexOf("ImageView") >= 0 || cn.indexOf("Label") >= 0 ||
+                        cn.indexOf("Legibility") >= 0 || cn.indexOf("Glyph") >= 0;
+        const clockish = cn.indexOf("Prominent") >= 0 || cn.indexOf("DigitalClock") >= 0 ||
+                         cn.indexOf("TimeView") >= 0;
+        if (!textish && !clockish) continue;
+        let fr = null;
+        try { fr = s.frame(); } catch (e) {}
+        if (!fr || fr.length < 4) continue;
+        const w = fr[2], h = fr[3], y = fr[1];
+        if (w < 100 || h < 36) continue;             // too small to be the clock
+        if (y > DH * 0.45) continue;                  // the clock is near the top
+        if (w >= DW * 0.95 && h >= DH * 0.9) continue; // fullscreen: not a mount
+        const area = w * h * (textish ? 1.01 : 1);    // glyphs win over containers
+        if (area > bestArea) { best = s; bestArea = area; }
+      }
+    }
+    return best || findMount(host) || host;
+  }
   function findMount(host) {
     const stack = [[host, 0]];
     let seen = 0;
@@ -439,6 +483,13 @@
     target.addSubview_(view);
     try { target.bringSubviewToFront_(view); } catch (e) {}
     try { whenGone(view, "setHidden:", 1); } catch (e) {}
+    // the mount's own content: the stock glyphs it may draw itself (a UIImageView draws its
+    // image, a UILabel its text) - clear it, our clock covers this view now
+    try {
+      const tcn = classNameOf(target);
+      if (tcn.indexOf("ImageView") >= 0) target.setImage_(null);
+      else if (tcn.indexOf("Label") >= 0) target.setText_("");
+    } catch (e) {}
 
     let bw = 0, bh = 0;
     try { const b = target.bounds(); bw = Math.round(b[2]); bh = Math.round(b[3]); } catch (e) {}
@@ -488,18 +539,43 @@
   }
 
   function pruneDead() {
-    // iOS 27 keeps making new date views: entries whose view left the window go away
+    // no window checks here: they proved unreliable on the device (the clock froze because of
+    // them). Entries are only trimmed by count; a live clock whose entry was dropped is simply
+    // adopted back through its accessibility label on the next layout.
     for (let i = clocks.length - 1; i >= 0; i--) {
       const c = clocks[i];
-      if (!c || !c.view) { clocks.splice(i, 1); continue; }
-      if (tickCount - (c.bornTick || 0) < 30) continue;
-      let inWin = false;
-      try { inWin = !!c.view.call("window"); } catch (e) {}
-      if (!inWin) {
-        try { c.view.removeFromSuperview(); } catch (e) {}
-        clocks.splice(i, 1);
-      }
+      if (!c || !c.view) clocks.splice(i, 1);
     }
+    if (clocks.length >= 30) clocks.splice(0, clocks.length - 20);
+  }
+
+  // if our clock sits on a fullscreen mount and a smaller, clock-sized one has appeared
+  // (the glyphs view is added to the tree AFTER the first layout), move it there
+  function tryRemount(c, host) {
+    if (!c || !c.view || !host) return false;
+    let cur = null;
+    try { cur = c.view.call("superview"); } catch (e) {}
+    if (!cur) return false;
+    let cb = null;
+    try { cb = cur.bounds(); } catch (e) {}
+    if (!cb || cb[2] < DW * 0.95 || cb[3] < DH * 0.9) return false; // already on a small mount
+    const m = findMountPoint(host);
+    if (!m) return false;
+    let mb = null;
+    try { mb = m.bounds(); } catch (e) {}
+    if (!mb || (mb[2] >= DW * 0.95 && mb[3] >= DH * 0.9)) return false; // no better mount
+    try {
+      if (classNameOf(m).indexOf("ImageView") >= 0) m.setImage_(null);
+      else if (classNameOf(m).indexOf("Label") >= 0) m.setText_("");
+    } catch (e) {}
+    try {
+      c.view.removeFromSuperview();
+      m.addSubview_(c.view);
+      try { m.bringSubviewToFront_(c.view); } catch (e) {}
+      c.size = null;
+      say("remount on " + classNameOf(m) + " " + Math.round(mb[2]) + "x" + Math.round(mb[3]));
+      return true;
+    } catch (e) { return false; }
   }
 
   function refreshClock(c) {
@@ -533,13 +609,29 @@
     try { v = host.viewWithTag_(TAG); } catch (e) {}
     if (v) {
       const c = entryFor(v);
-      if (c) return refreshClock(c);
+      if (c) {
+        c.host = host;
+        try {
+          // self-heal: an entry whose view lost its superview, or sits on a fullscreen mount
+          // while the glyph view has appeared in the meantime
+          if (!c.view.call("superview")) {
+            const t = findMountPoint(host);
+            t.addSubview_(c.view);
+            try { t.bringSubviewToFront_(c.view); } catch (e) {}
+            c.size = null;
+            say("re-attached on " + classNameOf(t));
+          }
+        } catch (e) {}
+        tryRemount(c, host);
+        return refreshClock(c);
+      }
       // a stray view was dropped: fall through and make a new one
     }
-    if (clocks.length >= 30) { pruneDead(); if (clocks.length >= 20) clocks.splice(0, clocks.length - 20); }
-    const target = findMount(host) || host;
+    pruneDead();
+    const target = findMountPoint(host);
     const c = makeClock(target);
     if (!c) return null;
+    c.host = host;
     clocks.push(c);
     after(0.4, function () { for (let k = 0; k < CHARS.length; k++) requestChar(CHARS[k]); });
     return refreshClock(c);
@@ -561,7 +653,13 @@
     const gap = Math.max(2, Math.round(h * 0.03));
     const totalW = 4 * dw + cw + 4 * gap;
     let x = Math.floor((W - totalW) / 2);
-    let top = Math.round((H - h) / 2 + cfg.yOffset);
+    let top;
+    if (W >= DW * 0.95 && H >= DH * 0.9) {
+      // a fullscreen mount: the stock clock sits near the top, not the middle
+      top = Math.round(H * 0.2) + cfg.yOffset;
+    } else {
+      top = Math.round((H - h) / 2 + cfg.yOffset);
+    }
     if (top < 0) top = 0;
     const order = [0, 1, -1, 2, 3]; // digit, digit, colon, digit, digit (AniTime6 order)
     for (let k = 0; k < order.length; k++) {
@@ -759,14 +857,15 @@
     try {
       tickCount++;
       if (!cfg.enabled) return;
-      if (tickCount % 5 === 0) pruneDead();
+      if (tickCount % 10 === 0) pruneDead();
       let anyLive = false, anyReady = false;
       for (let i = 0; i < clocks.length; i++) {
         const c = clocks[i];
         if (c && c.view) { try { if (c.view.call("window")) anyLive = true; } catch (e) {} }
         if (spritesReady(c)) anyReady = true;
       }
-      // no live clock: every other second, look for a host (the layout hooks may never fire)
+      // no live clock seen: every other second, look for a host (the layout hooks may never fire).
+      // (the window check is not trusted for anything else: it was false on a live clock once)
       if (!anyLive && (noLiveTicks++ % 2) === 0) tryFallbackHost();
       if (clocks.length === 0) return;
       const t = timeString();
@@ -775,11 +874,9 @@
         const c = clocks[i];
         try {
           if (!c.view) continue;
-          let inWin = false;
-          try { inWin = !!c.view.call("window"); } catch (e) {}
-          if (!inWin) continue;
           // something hid our clock (whenGone misfiring, another tweak): bring it back
           if (switchOn) { try { if (c.view.call("isHidden")) c.view.setHidden_(false); } catch (e) {} }
+          tryRemount(c, c.host);
           if (c.lastTime !== t) changed = true;
           updateClock(c, true);
           if (!liveDbgDone && anyReady) {
@@ -878,6 +975,6 @@
   readCfg();
   let devInfo = "";
   try { devInfo = device.model + " iOS " + device.system + " " + device.width + "x" + device.height; } catch (e) {}
-  say("5.0.2 started" + (devInfo ? " on " + devInfo : ""));
+  say("5.0.3 started" + (devInfo ? " on " + devInfo : ""));
   // no heavy work at load: sprites load lazily after the first layout, one per runloop tick
 })();
