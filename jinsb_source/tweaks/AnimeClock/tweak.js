@@ -24,6 +24,11 @@
   let uiParent = null;
   let uiCreated = false;
   let sysLogged = false;
+  let lastTickAt = 0;
+  let driverMode = "none";
+  let usePSLoop = false;
+  let marker = null;
+  let displayLink = null;
 
   function log2(m) { try { log("AnimeClock " + m); } catch (e) {} }
 
@@ -156,18 +161,15 @@
     log2("ui created, digit=" + ds);
   }
 
-  // Единая функция обновления. Вызывается из хука только когда минута изменилась.
   function updateClock(force) {
     const now = new Date();
     const hh = String(now.getHours()).padStart(2, "0");
     const mm = String(now.getMinutes()).padStart(2, "0");
     const hhmm = hh + mm;
 
-    // ГЛАВНЫЙ фикс лагов: если время не изменилось — выходим без единого ObjC-вызова
     if (!force && uiCreated && hhmm === lastHHMM) return;
     lastHHMM = hhmm;
 
-    // ГЛАВНЫЙ фикс маппинга: цифры берём из массива, а не из hhmm[i] (там на позиции 2 стоит ":")
     const chars = [hh[0], hh[1], mm[0], mm[1]];
 
     if (!uiCreated) {
@@ -204,14 +206,71 @@
     } catch (e) {}
   }
 
-  // Хук: срабатывает часто, но тело почти всегда мгновенно выходит
+  // ===== Хук на системные часы: мгновенное обновление при пересоздании локскрина =====
   safeHook("SBFLockScreenDateView", "setDate:", function(self) {
     updateClock(false);
   });
 
-  // Первичная попытка отрисовки (если локскрин уже виден)
+  // ===== Посекундный драйвер (свой таймер из маркер-вью + хука) =====
+  function driverTick() {
+    const t = Date.now();
+    if (t - lastTickAt < 900) return;
+    lastTickAt = t;
+    updateClock(false);
+  }
+
+  function startDriver() {
+    try {
+      marker = cls("UIProgressView").alloc().initWithFrame_([0, 0, 1, 1]);
+      if (marker) marker.setTag_(TAG);
+    } catch (e) { marker = null; }
+
+    safeHook("UIProgressView", "setProgress:", function(self) {
+      if (!self || self.tag() !== TAG) return;
+      driverTick();
+      if (usePSLoop && marker) {
+        try { marker.performSelector_withObject_afterDelay_("setProgress:", null, 1); }
+        catch (e) { usePSLoop = false; }
+      }
+    });
+
+    if (!marker) { log2("driver: none (no marker)"); return; }
+
+    // Попытка 1: CADisplayLink на 1 fps (работает, если у потока есть runloop)
+    try {
+      displayLink = cls("CADisplayLink").displayLinkWithTarget_selector_(marker, "setProgress:");
+      if (displayLink) {
+        try { displayLink.setPreferredFramesPerSecond_(1); } catch (e) {}
+        displayLink.addToRunLoop_forMode_(cls("NSRunLoop").currentRunLoop(), "kCFRunLoopDefaultMode");
+        driverMode = "displayLink";
+      }
+    } catch (e) { log2("displayLink fail " + e); }
+
+    // Попытка 2: NSTimer target-action
+    if (driverMode === "none") {
+      try {
+        const tmr = cls("NSTimer").scheduledTimerWithTimeInterval_target_selector_userInfo_repeats_(1, marker, "setProgress:", null, true);
+        if (tmr) driverMode = "nstimer";
+      } catch (e) { log2("nstimer fail " + e); }
+    }
+
+    // Попытка 3: performSelector-цикл
+    if (driverMode === "none") {
+      try {
+        usePSLoop = true;
+        marker.performSelector_withObject_afterDelay_("setProgress:", null, 1);
+        driverMode = "performSelector";
+      } catch (e) { usePSLoop = false; log2("performSelector fail " + e); }
+    }
+
+    log2("driver: " + driverMode);
+  }
+
+  // Первичная попытка отрисовки
   updateClock(true);
 
-  // Догружаем остальные GIF сразу (один раз, при инжекте)
+  // Догружаем остальные GIF (один раз, при инжекте)
   for (let i = 0; i < ALL_CHARS.length; i++) loadOne(ALL_CHARS[i]);
+
+  startDriver();
 })();
