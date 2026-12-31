@@ -21,14 +21,9 @@
   let container = null, dateLabel = null, colonView = null;
   const digitViews = [null, null, null, null];
   let lastHHMM = "";
-  let lastSecParity = -1;
-  let lastTickAt = 0;
-  let lastRehideAt = 0;
   let uiParent = null;
   let uiCreated = false;
-  let driverMode = "none";
-  let psPending = false;
-  let seed = null;
+  let sysLogged = false;
 
   function log2(m) { try { log("AnimeClock " + m); } catch (e) {} }
 
@@ -55,7 +50,6 @@
     for (let i = 0; i < chars.length; i++) {
       if (!imgs[chars[i]] && !loadOne(chars[i])) ok = false;
     }
-    if (!imgs[":"] && !loadOne(":")) ok = false;
     return ok;
   }
 
@@ -86,13 +80,10 @@
     } catch (e) {}
   }
 
-  function rehideSystem(minInterval) {
+  function rehideSystem() {
     if (!hideSystem) return;
-    const now = Date.now();
-    if (minInterval && now - lastRehideAt < minInterval) return;
-    lastRehideAt = now;
     const sys = collectSystemViews();
-    if (lastRehideAt < 2000) log2("sys views found: " + sys.length);
+    if (!sysLogged) { sysLogged = true; log2("sys views: " + sys.length); }
     for (let i = 0; i < sys.length; i++) hideRec(sys[i], 0);
   }
 
@@ -136,7 +127,7 @@
 
     parent.addSubview_(container);
 
-    // Подгоняем размер под ширину экрана, чтобы 4-я цифра не уезжала за край
+    // Подгоняем размер под ширину экрана
     const maxW = Math.round(device.width * 0.94);
     let ds = digitSize, gap, colW, totalW;
     for (;;) {
@@ -156,64 +147,49 @@
     }
     if (dateLabel) dateLabel.setFrame_([cx - 160, posY - Math.round(ds * 0.55), 320, 30]);
 
+    const cimg = imgs[":"];
+    if (cimg) { colonView.setImage_(cimg); colonView.setHidden_(false); colonView.setAlpha_(1.0); }
+
     uiCreated = true;
-    rehideSystem(0);
+    rehideSystem();
     try { parent.bringSubviewToFront_(container); } catch (e) {}
     log2("ui created, digit=" + ds);
   }
 
-  function drawTime(force) {
+  // Единая функция обновления. Вызывается из хука только когда минута изменилась.
+  function updateClock(force) {
     const now = new Date();
     const hh = String(now.getHours()).padStart(2, "0");
     const mm = String(now.getMinutes()).padStart(2, "0");
-    const hhmm = hh + ":" + mm;
+    const hhmm = hh + mm;
+
+    // ГЛАВНЫЙ фикс лагов: если время не изменилось — выходим без единого ObjC-вызова
+    if (!force && uiCreated && hhmm === lastHHMM) return;
+    lastHHMM = hhmm;
+
+    // ГЛАВНЫЙ фикс маппинга: цифры берём из массива, а не из hhmm[i] (там на позиции 2 стоит ":")
+    const chars = [hh[0], hh[1], mm[0], mm[1]];
 
     if (!uiCreated) {
-      if (!ensureNeeded([hh[0], hh[1], mm[0], mm[1]])) return;
+      if (!ensureNeeded(chars)) return;
       const parent = findParent();
       if (!parent) return;
       createUI(parent);
     }
 
-    const t = Date.now();
-    const minuteChanged = hhmm !== lastHHMM;
-    if (force || minuteChanged || t - lastTickAt > 400) {
-      lastTickAt = t;
-      if (force || minuteChanged) lastHHMM = hhmm;
-      for (let i = 0; i < 4; i++) {
-        const img = imgs[hhmm[i]];
-        if (img) { digitViews[i].setImage_(img); digitViews[i].setHidden_(false); }
-      }
-      if (dateLabel && showDate) {
-        const d = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
-        const m = ["January","February","March","April","May","June","July","August","September","October","November","December"];
-        dateLabel.setText_(d[now.getDay()] + ", " + now.getDate() + ". " + m[now.getMonth()]);
-      }
-      if (minuteChanged) rehideSystem(0); else rehideSystem(5000);
+    for (let i = 0; i < 4; i++) {
+      const img = imgs[chars[i]];
+      if (img) { digitViews[i].setImage_(img); digitViews[i].setHidden_(false); }
     }
 
-    const cimg = imgs[":"];
-    if (cimg) {
-      colonView.setImage_(cimg);
-      colonView.setHidden_(false);
-      if (driverMode !== "none") {
-        const secParity = Math.floor(now.getSeconds() / 2);
-        if (force || secParity !== lastSecParity) {
-          lastSecParity = secParity;
-          colonView.setAlpha_(secParity === 0 ? 1.0 : 0.25);
-        }
-      } else {
-        colonView.setAlpha_(1.0);
-      }
+    if (dateLabel && showDate) {
+      const d = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+      const m = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+      dateLabel.setText_(d[now.getDay()] + ", " + now.getDate() + ". " + m[now.getMonth()]);
     }
-  }
 
-  function tick() {
-    drawTime(false);
-    for (let i = 0; i < ALL_CHARS.length; i++) {
-      const ch = ALL_CHARS[i];
-      if (!imgs[ch] && !failed[ch]) { loadOne(ch); break; }
-    }
+    rehideSystem();
+    if (uiParent && container) { try { uiParent.bringSubviewToFront_(container); } catch (e) {} }
   }
 
   function safeHook(clsName, selName, cb) {
@@ -228,58 +204,14 @@
     } catch (e) {}
   }
 
-  // ===== 1. ХУКИ СНАЧАЛА (в 4.0.0 они не успевали ставиться) =====
+  // Хук: срабатывает часто, но тело почти всегда мгновенно выходит
   safeHook("SBFLockScreenDateView", "setDate:", function(self) {
-    rehideSystem(0);
-    if (uiParent && container) { try { uiParent.bringSubviewToFront_(container); } catch (e) {} }
-    drawTime(false);
+    updateClock(false);
   });
 
-  // ===== 2. Первичная отрисовка =====
-  drawTime(true);
+  // Первичная попытка отрисовки (если локскрин уже виден)
+  updateClock(true);
 
-  // ===== 3. Догружаем остальные GIF сразу (best effort) =====
+  // Догружаем остальные GIF сразу (один раз, при инжекте)
   for (let i = 0; i < ALL_CHARS.length; i++) loadOne(ALL_CHARS[i]);
-
-  // ===== 4. Посекундный драйвер — что-нибудь из этого точно сработает =====
-  try {
-    if (typeof setInterval === "function") {
-      setInterval(function() { try { tick(); } catch (e) {} }, 1000);
-      driverMode = "setInterval";
-    } else if (typeof setTimeout === "function") {
-      const loop = function() { try { tick(); } catch (e) {} setTimeout(loop, 1000); };
-      setTimeout(loop, 1000);
-      driverMode = "setTimeout";
-    }
-  } catch (e) {}
-
-  if (driverMode === "none") {
-    try {
-      const tmr = cls("NSTimer").scheduledTimerWithTimeInterval_repeats_block_(1, true, function() {
-        try { tick(); } catch (e) {}
-      });
-      if (tmr) driverMode = "nstimer";
-    } catch (e) {}
-  }
-
-  if (driverMode === "none") {
-    try {
-      seed = cls("NSDate").date();
-      function schedulePS() {
-        if (psPending || !seed) return;
-        psPending = true;
-        try { seed.performSelector_withObject_afterDelay_("description", null, 1); }
-        catch (e) { psPending = false; }
-      }
-      safeHook("NSDate", "description", function(self) {
-        psPending = false;
-        try { tick(); } catch (e) {}
-        try { schedulePS(); } catch (e) {}
-      });
-      schedulePS();
-      if (psPending) driverMode = "performSelector";
-    } catch (e) { log2("driver fail " + e); }
-  }
-
-  log2("driver: " + driverMode);
 })();
