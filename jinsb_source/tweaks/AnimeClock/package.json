@@ -1,10 +1,10 @@
 {
   "id": "hvrizxn.animeclock",
   "name": "Anime Clock",
-  "version": "4.3.0",
+  "version": "4.4.0",
   "author": "rAze-ux",
   "section": "Clock",
-  "description": "Аниме-часы на локскрине (посекундное обновление через свой таймер)",
+  "description": "Аниме-часы (раскадровка GIF, живая анимация как в оригинале)",
   "prefs": [
     { "key": "enabled", "title": "Enable", "kind": "switch", "default": true },
     { "key": "hideSystem", "title": "Hide System Clock & Date", "kind": "switch", "default": true },
