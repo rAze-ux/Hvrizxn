@@ -1,10 +1,10 @@
 {
   "id": "hvrizxn.animeclock",
   "name": "Anime Clock",
-  "version": "4.4.0",
-  "author": "rAze-ux",
+  "version": "5.0.0",
+  "author": "rAze-ux (sprites: AniTime6 by physmathdev)",
   "section": "Clock",
-  "description": "Аниме-часы (раскадровка GIF, живая анимация как в оригинале)",
+  "description": "Аниме-часы AniTime: кадры вшиты на этапе сборки, без сети и без respring",
   "prefs": [
     { "key": "enabled", "title": "Enable", "kind": "switch", "default": true },
     { "key": "hideSystem", "title": "Hide System Clock & Date", "kind": "switch", "default": true },

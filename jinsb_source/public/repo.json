@@ -5,12 +5,12 @@
   {
    "id": "hvrizxn.animeclock",
    "name": "Anime Clock",
-   "version": "4.4.0",
-   "author": "rAze-ux",
-   "description": "Аниме-часы (раскадровка GIF, живая анимация как в оригинале)",
+   "version": "5.0.0",
+   "author": "rAze-ux (sprites: AniTime6 by physmathdev)",
+   "description": "Аниме-часы AniTime: кадры вшиты на этапе сборки, без сети и без respring",
    "section": "Clock",
-   "file": "packages/hvrizxn.animeclock-4.4.0.json",
-   "sha256": "660e564db26c02bd5a2fc4604b0da4a602000d0d82f60ddba52bc8ef4469df35"
+   "file": "packages/hvrizxn.animeclock-5.0.0.json",
+   "sha256": "c8f97e30d5e889f1e44ea5c459c98c03f70fa370ad19019d05333881017d063c"
   },
   {
    "id": "hvrizxn.cylinder",
