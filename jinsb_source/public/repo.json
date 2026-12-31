@@ -5,12 +5,12 @@
   {
    "id": "hvrizxn.animeclock",
    "name": "Anime Clock",
-   "version": "5.0.0",
+   "version": "5.0.1",
    "author": "rAze-ux",
    "description": "Аниме-часы AniTime 1.0.3 на экране блокировки: живая GIF-анимация спрайтов (нативная + раскадровка в JS), дата, 12/24 ч, кэш спрайтов на диск. Объединение AnimeClock 4.4.0 и AniTime-Source 1.0.3.",
    "section": "Clock",
-   "file": "packages/hvrizxn.animeclock-5.0.0.json",
-   "sha256": "0ab735eddc4199b0482ea5210db42fc44acde275d2d39f0a889a71525f28d486"
+   "file": "packages/hvrizxn.animeclock-5.0.1.json",
+   "sha256": "999e1f1392ef7e1b3369f803b03185e6dc3e2b1564a853d5bf738bba61e71c86"
   },
   {
    "id": "hvrizxn.cylinder",

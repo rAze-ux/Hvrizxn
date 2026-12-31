@@ -1,7 +1,7 @@
 {
   "id": "hvrizxn.animeclock",
   "name": "Anime Clock",
-  "version": "5.0.0",
+  "version": "5.0.1",
   "author": "rAze-ux",
   "section": "Clock",
   "description": "Аниме-часы AniTime 1.0.3 на экране блокировки: живая GIF-анимация спрайтов (нативная + раскадровка в JS), дата, 12/24 ч, кэш спрайтов на диск. Объединение AnimeClock 4.4.0 и AniTime-Source 1.0.3.",

@@ -1,4 +1,4 @@
-// AnimeClock 5.0.0 - hybrid of two AniTime ports for jinsb (iOS 27):
+// AnimeClock 5.0.1 - hybrid of two AniTime ports for jinsb (iOS 27):
 //  - AniTime-Source 1.0.3 (urzex-cool): layout hooks, container-relative layout, after(0) scheduling
 //    (no heavy work inside a hook - that is what watchdog-killed SpringBoard / respringed the device),
 //    every(1) minute timer, onPrefs/onSwitch, whenGone cleanup
@@ -208,7 +208,7 @@
   }
 
   function requestChar(ch) {
-    if (gifs[ch] || failed[ch] >= 2 || queue.indexOf(ch) >= 0 || loadingCh === ch) return;
+    if (gifs[ch] || failed[ch] >= 20 || queue.indexOf(ch) >= 0 || loadingCh === ch) return;
     queue.push(ch);
     pump();
   }
@@ -243,7 +243,7 @@
       }
       if (!data) {
         failed[ch] = (failed[ch] || 0) + 1;
-        say("fail " + ch + (failed[ch] >= 2 ? " (final)" : ""));
+        say("fail " + ch + (failed[ch] >= 20 ? " (final)" : " (retrying)"));
         return;
       }
     }
@@ -299,6 +299,32 @@
   function isHostView(v) {
     for (let i = 0; i < clocks.length; i++) if (clocks[i] && sameView(clocks[i].host, v)) return true;
     return false;
+  }
+  // A view the sweep must never hide: a host or an ANCESTOR of one (hiding an ancestor hides the
+  // whole subtree - our clock included; that bug left the lock screen without any clock at all in 5.0.0)
+  function ancestorsOf(v) {
+    const out = [];
+    let p = v, guard = 0;
+    while (p && guard++ < 12) { out.push(p); try { p = p.call("superview"); } catch (e) { p = null; } }
+    return out;
+  }
+  function isProtectedView(v) {
+    if (isHostView(v)) return true;
+    for (let i = 0; i < clocks.length; i++) {
+      const c = clocks[i];
+      if (!c || !c.host) continue;
+      const anc = ancestorsOf(c.host);
+      for (let k = 0; k < anc.length; k++) if (sameView(anc[k], v)) return true;
+    }
+    return false;
+  }
+  // the anime clock is only ready to replace the stock one when all its sprites are loaded:
+  // until then nothing is hidden, so the screen can never end up with no clock at all
+  function spritesReady(c) {
+    if (!c || !c.view || !gifs["colon"]) return false;
+    const t = timeString();
+    for (let k = 0; k < 4; k++) if (!gifs[t.charAt(k)]) return false;
+    return true;
   }
 
   function makeSpriteView() {
@@ -402,13 +428,17 @@
   }
 
   function pad2(n) { return (n < 10 ? "0" : "") + n; }
+  function timeString() {
+    const now = new Date();
+    let hh = now.getHours();
+    if (cfg.timeFmt === "12-Hour") { hh = hh % 12; if (hh === 0) hh = 12; }
+    return pad2(hh) + pad2(now.getMinutes());
+  }
 
   function updateClock(c, animate) {
     if (!c || !c.view || !cfg.enabled) return;
     const now = new Date();
-    let hh = now.getHours();
-    if (cfg.timeFmt === "12-Hour") { hh = hh % 12; if (hh === 0) hh = 12; }
-    const t = pad2(hh) + pad2(now.getMinutes());
+    const t = timeString();
     if (t === c.lastTime) return;
     const first = c.lastTime === null;
     c.lastTime = t;
@@ -518,14 +548,14 @@
       if (!arr || !arr.length) continue;
       for (let i = 0; i < arr.length; i++) {
         const v = arr[i];
-        if (!v || isHostView(v)) continue;
+        if (!v || isProtectedView(v)) continue;
         hideRec(v, 0);
       }
     }
   }
   function hideRec(v, depth) {
     if (!v || depth > 3) return;
-    if (isHostView(v)) return;
+    if (isProtectedView(v)) return;
     let t = null; try { t = v.tag(); } catch (e) {}
     if (t === TAG) return;
     try { v.setHidden_(true); } catch (e) {}
@@ -568,11 +598,15 @@
         }
         try { existing.removeFromSuperview(); } catch (e) {} // orphaned view: drop and rebuild
       }
+      // wait for a real layout: a host with no size yet would place the clock nowhere
+      let b0 = null;
+      try { b0 = host.bounds(); } catch (e) {}
+      if (!b0 || b0[2] < 40 || b0[3] < 40) return null;
       if (clocks.length >= 8) return null;
       c = makeClock(host);
       if (!c) return null;
       clocks.push(c);
-      say("clock on " + classNameOf(host) + " (" + clocks.length + ")");
+      say("clock on " + classNameOf(host) + " " + Math.round(b0[2]) + "x" + Math.round(b0[3]) + " (" + clocks.length + ")");
       after(0.4, function () { for (let k = 0; k < CHARS.length; k++) requestChar(CHARS[k]); });
     } else {
       c = clocks[i];
@@ -588,8 +622,9 @@
       try { c.view.setFrame_(host.bounds()); } catch (e) {}
       layoutClock(c);
     }
-    if (cfg.hideSystem) {
-      if (!c.stockHidden) c.stockHidden = hideStockTime(host);
+    // hide the stock clock only once our own sprites are actually on the views
+    if (cfg.hideSystem && spritesReady(c)) {
+      if (!c.stockHidden) { c.stockHidden = hideStockTime(host); if (c.stockHidden) say("stock clock hidden"); }
       if (!c.swept) { sweepSystem(); c.swept = true; }
     }
     updateClock(c, false);
@@ -620,21 +655,21 @@
 
   // ---------------- the minute tick ----------------
   let noLiveTicks = 0;
+  let tickCount = 0;
   every(1, function () {
     try {
+      tickCount++;
       if (!cfg.enabled) return;
-      let anyLive = false;
+      let anyLive = false, anyReady = false;
       for (let i = 0; i < clocks.length; i++) {
         const c = clocks[i];
         if (c && c.view) { try { if (c.view.call("window")) anyLive = true; } catch (e) {} }
+        if (spritesReady(c)) anyReady = true;
       }
       // no live clock: every other second, look for a host (the layout hooks may never fire)
       if (!anyLive && (noLiveTicks++ % 2) === 0) tryFallbackHost();
       if (clocks.length === 0) return;
-      const now = new Date();
-      let hh = now.getHours();
-      if (cfg.timeFmt === "12-Hour") { hh = hh % 12; if (hh === 0) hh = 12; }
-      const t = pad2(hh) + pad2(now.getMinutes());
+      const t = timeString();
       let changed = false;
       for (let i = 0; i < clocks.length; i++) {
         const c = clocks[i];
@@ -643,17 +678,23 @@
           let inWin = false;
           try { inWin = !!c.view.call("window"); } catch (e) {}
           if (!inWin) continue;
+          // something hid our clock (whenGone misfiring, another tweak): bring it back
+          if (switchOn) { try { if (c.view.call("isHidden")) c.view.setHidden_(false); } catch (e) {} }
           if (c.lastTime !== t) changed = true;
           updateClock(c, true);
         } catch (e) { say("tick: " + e); }
       }
       for (let k = 0; k < 4; k++) requestChar(t.charAt(k));
       requestChar("colon");
-      if (changed && cfg.hideSystem) sweepSystem();
+      // every 10 s ask for every sprite again: after a respring the network needs a minute,
+      // and a sprite that failed twice used to be gone for good
+      if (tickCount % 10 === 0) { for (let k = 0; k < CHARS.length; k++) requestChar(CHARS[k]); }
+      if (changed && cfg.hideSystem && anyReady) sweepSystem();
     } catch (e) { say("every: " + e); }
   });
 
   // If the layout hooks never fire (the date view renamed or reshaped), find a host once a second.
+  let hostMissLogged = 0;
   function tryFallbackHost() {
     const order = ["SBFLockScreenDateView", "SBFLockScreenTimeView", "SBDLockScreenDigitalClockView", "CSProminentTimeView", "CSProminentDisplayView"];
     for (let n = 0; n < order.length; n++) {
@@ -671,6 +712,15 @@
         const c = clockFor(v);
         if (c) { say("fallback host: " + order[n]); return; }
       }
+    }
+    // nothing found for ~20 s: say so once - the log says which classes were seen
+    if (!hostMissLogged && tickCount > 20) {
+      hostMissLogged = 1;
+      const seen = [];
+      for (let n = 0; n < order.length; n++) {
+        try { const a = views(order[n]); if (a && a.length) seen.push(order[n] + " x" + a.length); } catch (e) {}
+      }
+      say("no host in window (" + (seen.join(", ") || "no clock classes at all") + ")");
     }
   }
 
@@ -708,7 +758,9 @@
     if (cfg.hideSystem) sweepSystem();
   }
   onPrefs(function () { after(0.1, function () { try { reapply(); } catch (e) { say("prefs: " + e); } }); });
+  let switchOn = true;
   onSwitch(function (state) {
+    switchOn = !!state;
     try {
       for (let i = 0; i < clocks.length; i++) {
         const c = clocks[i];
@@ -722,6 +774,6 @@
   readCfg();
   let devInfo = "";
   try { devInfo = device.model + " iOS " + device.system + " " + device.width + "x" + device.height; } catch (e) {}
-  say("5.0.0 started" + (devInfo ? " on " + devInfo : ""));
+  say("5.0.1 started" + (devInfo ? " on " + devInfo : ""));
   // no heavy work at load: sprites load lazily after the first layout, one per runloop tick
 })();
