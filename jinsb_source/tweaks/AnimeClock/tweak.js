@@ -1,11 +1,18 @@
-// AnimeClock 5.0.1 - hybrid of two AniTime ports for jinsb (iOS 27):
-//  - AniTime-Source 1.0.3 (urzex-cool): layout hooks, container-relative layout, after(0) scheduling
-//    (no heavy work inside a hook - that is what watchdog-killed SpringBoard / respringed the device),
+// AnimeClock 5.0.2 - hybrid of two AniTime ports for jinsb (iOS 27):
+//  - AniTime-Source 1.0.3 (urzex-cool): layout hooks, container-relative layout, after(0) scheduling,
 //    every(1) minute timer, onPrefs/onSwitch, whenGone cleanup
-//  - AnimeClock 4.4.0 (hvrizxn): in-JS GIF frame splitting (native animation first, split fallback),
-//    date label, prefs, fallback host classes (CSProminent*), frame duplication by delay (original rhythm)
-// Sprites: the original AniTime 1.0.3 GIFs. HD 90x200 = AniTime6 repo == FlexClock Anime pack
-// (byte-identical files); SD 45x100 = LSClock repo. Downloaded once per sprite, then cached on disk.
+//  - AnimeClock 4.4.0 (hvrizhn): in-JS GIF frame splitting, date label, prefs, stock-class sweep
+// What the device log taught this version (iPhone18,2, iOS 27.0.1):
+//  - proxy objects are NOT stable between bridge calls: identity comparison never matches. Clock
+//    bookkeeping is now identity-free: our view is found with viewWithTag: and carries its id in
+//    accessibilityLabel; the sweep protects a view simply by asking whether it contains our tag;
+//  - SBFLockScreenDateView is FULLSCREEN (440x956); the stock clock lives in a CSProminent* view
+//    inside it - the clock is mounted there, over the stock glyphs;
+//  - iOS 27 makes new date views constantly: clocks are pruned when their view leaves the window,
+//    the old cap used to eat the live one;
+//  - a copied NSArray comes back as a plain JS array: images().count() never worked, so the native
+//    animated UIImage was never detected (the GIFs played static);
+//  - no heavy work inside a hook (that is what watchdog-killed SpringBoard / respringed the device).
 (() => {
   const TAG = 0x414E494D; // "ANIM"
   function say(m) { try { log("AnimeClock " + m); } catch (e) {} }
@@ -35,7 +42,6 @@
   }
 
   // ---------------- sprite sources ----------------
-  // AniTime6 and the FlexClock Anime pack carry the same files (md5-identical); both are mirrors.
   const PACKS = {
     "AniTime HD": {
       bases: [
@@ -131,13 +137,13 @@
         const gce = pendingGCE || { packed: 0, delay: 10 };
         pendingGCE = null;
         const out = [];
-        for (let k = 0; k < 13; k++) out.push(bytes[k]);            // header + screen descriptor
-        for (let k = 0; k < gctLen; k++) out.push(bytes[13 + k]);   // global color table
+        for (let k = 0; k < 13; k++) out.push(bytes[k]);
+        for (let k = 0; k < gctLen; k++) out.push(bytes[13 + k]);
         out.push(0x21, 0xF9, 0x04, gce.packed, gce.delay & 0xFF, (gce.delay >> 8) & 0xFF, 0x00);
-        for (let k = idStart; k < idStart + 10; k++) out.push(bytes[k]); // image descriptor
-        for (let k = 0; k < lctLen; k++) out.push(bytes[idStart + 10 + k]); // local color table
+        for (let k = idStart; k < idStart + 10; k++) out.push(bytes[k]);
+        for (let k = 0; k < lctLen; k++) out.push(bytes[idStart + 10 + k]);
         out.push(minCode);
-        for (let k = dataStart; k < dataEnd; k++) out.push(bytes[k]); // LZW data
+        for (let k = dataStart; k < dataEnd; k++) out.push(bytes[k]);
         out.push(0x00, 0x3B);
         frames.push({ bytes: out, delay: gce.delay > 0 ? gce.delay : 10 });
         i = j;
@@ -148,14 +154,54 @@
     return frames;
   }
 
+  // arrays come back from the bridge as plain JS arrays - but stay ready for proxies
+  function arrayLen(fr) {
+    if (!fr) return 0;
+    if (typeof fr.length === "number") return fr.length;
+    try { return fr.count(); } catch (e) { return 0; }
+  }
+  function firstOf(fr) {
+    if (!fr) return null;
+    if (typeof fr.length === "number") return fr[0];
+    try { return fr.objectAtIndex_(0); } catch (e) { return null; }
+  }
+
+  // NSData -> base64 string, in chunks: one huge string may be cut by the bridge's copy limit.
+  // 8190 is a multiple of 3, so the base64 pieces concatenate cleanly.
+  function dataB64(data) {
+    let len = 0;
+    try { len = Number(data.length()) || 0; } catch (e) { return null; }
+    if (len <= 0) return null;
+    let out = "";
+    let off = 0;
+    while (off < len) {
+      let piece = null, used = 0;
+      let tryChunk = 8190;
+      while (tryChunk >= 256) {
+        const take = Math.min(tryChunk, len - off);
+        try {
+          const d = (off === 0 && take === len) ? data : data.subdataWithRange_([off, take]);
+          const p = d ? d.base64EncodedStringWithOptions_(0) : null;
+          if (typeof p === "string" && p.length > 0) { piece = p; used = take; break; }
+        } catch (e) {}
+        tryChunk = Math.floor(tryChunk / 2);
+      }
+      if (!piece) return null;
+      out += piece;
+      off += used;
+    }
+    return out;
+  }
+
   // NSData -> animated UIImage: native animation if UIKit decoded it, else split in JS (4.4.0)
   function makeAnimated(data, ch) {
     let base = null;
     try { base = cls("UIImage").imageWithData_(data); } catch (e) {}
     if (!base) return null;
 
-    let fr = null, n = 0;
-    try { fr = base.images(); n = fr ? fr.count() : 0; } catch (e) {}
+    let fr = null;
+    try { fr = base.images(); } catch (e) { fr = null; }
+    const n = arrayLen(fr);
     if (n > 1) {
       let d = 0;
       try { d = Number(base.duration()) || 0; } catch (e) {}
@@ -163,30 +209,34 @@
       try {
         const a = cls("UIImage").animatedImageWithImages_duration_(fr, d);
         if (a) { say("anim " + ch + " native x" + n); return a; }
-      } catch (e) {}
+        say("dbg " + ch + " native rebuild failed");
+      } catch (e) { say("dbg " + ch + " native err " + e); }
     }
 
     try {
-      const frames = parseGifFrames(b64ToBytes(data.base64EncodedStringWithOptions_(0)));
-      if (frames && frames.length > 1) {
-        const arr = cls("NSMutableArray").arrayWithCapacity_(frames.length);
-        let count = 0, ok = true;
-        for (let i = 0; i < frames.length; i++) {
-          const fd = cls("NSData").alloc().initWithBase64EncodedString_options_(bytesToB64(frames[i].bytes), 0);
-          const fi = fd ? cls("UIImage").imageWithData_(fd) : null;
-          if (!fi) { ok = false; break; }
-          // repeat a frame proportionally to its delay (0.1 s steps) - keeps the original rhythm
-          const reps = Math.max(1, Math.round(frames[i].delay / 10));
-          for (let r = 0; r < reps; r++) { arr.addObject_(fi); count++; }
-        }
-        if (ok && count > 1) {
-          const anim = cls("UIImage").animatedImageWithImages_duration_(arr, count * 0.1);
-          if (anim) { say("anim " + ch + " split x" + count); return anim; }
-        }
+      const b64 = dataB64(data);
+      if (!b64) { say("dbg " + ch + " no base64"); return base; }
+      const frames = parseGifFrames(b64ToBytes(b64));
+      if (!frames) { say("dbg " + ch + " no frames from " + b64.length + " chars"); return base; }
+      if (frames.length === 1) return base; // the colon is a single frame: fine as is
+      const arr = cls("NSMutableArray").arrayWithCapacity_(frames.length);
+      let count = 0, ok = true;
+      for (let i = 0; i < frames.length; i++) {
+        const fd = cls("NSData").alloc().initWithBase64EncodedString_options_(bytesToB64(frames[i].bytes), 0);
+        const fi = fd ? cls("UIImage").imageWithData_(fd) : null;
+        if (!fi) { ok = false; say("dbg " + ch + " frame " + i + " failed"); break; }
+        // repeat a frame proportionally to its delay (0.1 s steps) - keeps the original rhythm
+        const reps = Math.max(1, Math.round(frames[i].delay / 10));
+        for (let r = 0; r < reps; r++) { arr.addObject_(fi); count++; }
+      }
+      if (ok && count > 1) {
+        const anim = cls("UIImage").animatedImageWithImages_duration_(arr, count * 0.1);
+        if (anim) { say("anim " + ch + " split x" + count); return anim; }
+        say("dbg " + ch + " assemble failed");
       }
     } catch (e) { say("split fail " + ch + ": " + e); }
 
-    return base; // single frame (colon) or fallback
+    return base; // static fallback
   }
 
   // ---------------- sprite loading (lazy, staggered, cached) ----------------
@@ -201,8 +251,7 @@
     if (stills[ch]) return stills[ch];
     const g = gifs[ch];
     if (!g) return null;
-    let s = null;
-    try { const fr = g.images(); const n = fr ? fr.count() : 0; if (n > 1) s = fr.objectAtIndex_(0); } catch (e) {}
+    const s = firstOf(g.images());
     stills[ch] = s || g;
     return stills[ch];
   }
@@ -284,47 +333,51 @@
     }
   }
 
-  // ---------------- the clock ----------------
+  // ---------------- the clock (identity-free bookkeeping) ----------------
+  // The bridge's proxy objects do not compare equal between calls, so nothing here relies on them:
+  // our view is found with viewWithTag:, and it carries its own id in accessibilityLabel.
   const clocks = [];
+  let clockSeq = 0;
+  let tickCount = 0;
 
-  function sameView(a, b) {
-    if (a === b) return true;
-    let ha = null, hb = null;
-    try { ha = a.__h; } catch (e) {}
-    try { hb = b.__h; } catch (e) {}
-    return ha !== null && ha !== undefined && ha === hb;
-  }
   function classNameOf(v) { try { return String(v.class()); } catch (e) { return "?"; } }
-  function notOurs(v) { let t = null; try { t = v.tag(); } catch (e) {} return t !== TAG; }
-  function isHostView(v) {
-    for (let i = 0; i < clocks.length; i++) if (clocks[i] && sameView(clocks[i].host, v)) return true;
-    return false;
-  }
-  // A view the sweep must never hide: a host or an ANCESTOR of one (hiding an ancestor hides the
-  // whole subtree - our clock included; that bug left the lock screen without any clock at all in 5.0.0)
-  function ancestorsOf(v) {
-    const out = [];
-    let p = v, guard = 0;
-    while (p && guard++ < 12) { out.push(p); try { p = p.call("superview"); } catch (e) { p = null; } }
-    return out;
-  }
+  // a view we must never hide: it has our tag, or one of our clocks is inside its subtree
   function isProtectedView(v) {
-    if (isHostView(v)) return true;
-    for (let i = 0; i < clocks.length; i++) {
-      const c = clocks[i];
-      if (!c || !c.host) continue;
-      const anc = ancestorsOf(c.host);
-      for (let k = 0; k < anc.length; k++) if (sameView(anc[k], v)) return true;
-    }
-    return false;
+    if (!v) return false;
+    let t = null; try { t = v.tag(); } catch (e) {}
+    if (t === TAG) return true;
+    let found = null;
+    try { found = v.viewWithTag_(TAG); } catch (e) {}
+    return !!found;
   }
-  // the anime clock is only ready to replace the stock one when all its sprites are loaded:
-  // until then nothing is hidden, so the screen can never end up with no clock at all
   function spritesReady(c) {
     if (!c || !c.view || !gifs["colon"]) return false;
     const t = timeString();
     for (let k = 0; k < 4; k++) if (!gifs[t.charAt(k)]) return false;
     return true;
+  }
+
+  // the stock clock container inside the date view (iOS 27: the date view is fullscreen,
+  // the clock area is a CSProminent* view inside it); bounded search, no identity needed
+  function findMount(host) {
+    const stack = [[host, 0]];
+    let seen = 0;
+    while (stack.length > 0 && seen < 48) {
+      const pair = stack.pop();
+      const v = pair[0], d = pair[1];
+      if (!v || d > 3) continue;
+      seen++;
+      let subs = [];
+      try { subs = v.subviews() || []; } catch (e) {}
+      for (let i = 0; i < subs.length && i < 16; i++) {
+        const s = subs[i];
+        if (!s) continue;
+        const cn = classNameOf(s);
+        if (cn.indexOf("Prominent") >= 0 || cn.indexOf("DigitalClock") >= 0) return s;
+        if (d < 3) stack.push([s, d + 1]);
+      }
+    }
+    return null;
   }
 
   function makeSpriteView() {
@@ -344,21 +397,19 @@
     return v;
   }
 
-  function makeClock(host) {
+  function makeClock(target) {
     let view = null;
     try {
       view = cls("UIView").alloc().initWithFrame_([0, 0, 1, 1]);
       if (!view) return null;
+      const id = "" + (++clockSeq);
       view.setTag_(TAG);
+      view.setAccessibilityLabel_("AnimeClock:" + id); // identity that survives the bridge
       view.setBackgroundColor_(cls("UIColor").clearColor());
       view.setUserInteractionEnabled_(false);
       view.setClipsToBounds_(false);
-      view.setAutoresizingMask_(18); // flexible width + height
+      view.setAutoresizingMask_(10); // flexible width + height
     } catch (e) { say("clock view: " + e); return null; }
-
-    // if the host is itself a label-ish view, clear its own text (guarded: an unknown selector
-    // sent to SpringBoard is an uncaught exception, which is a respring)
-    try { if (host.respondsToSelector_("setText:")) host.setText_(""); } catch (e) {}
 
     let dateLabel = null;
     try {
@@ -385,11 +436,113 @@
     const colon = makeSpriteView();
     if (colon) view.addSubview_(colon);
 
-    host.addSubview_(view);
+    target.addSubview_(view);
+    try { target.bringSubviewToFront_(view); } catch (e) {}
     try { whenGone(view, "setHidden:", 1); } catch (e) {}
 
-    return { host: host, view: view, slots: slots, colon: colon, dateLabel: dateLabel,
-             lastTime: null, size: null, stockHidden: false, swept: false };
+    let bw = 0, bh = 0;
+    try { const b = target.bounds(); bw = Math.round(b[2]); bh = Math.round(b[3]); } catch (e) {}
+    say("clock on " + classNameOf(target) + " " + bw + "x" + bh + " (" + (clocks.length + 1) + ")");
+    return { id: "" + clockSeq, view: view, slots: slots, colon: colon, dateLabel: dateLabel,
+             lastTime: null, size: null, stockHidden: false, swept: false, bornTick: tickCount };
+  }
+
+  // our view already on this mount, but the entry was lost (a fresh script, a pruned list):
+  // adopt the existing view - its children are in a known order
+  function adoptClock(v, id) {
+    let subs = [];
+    try { subs = v.subviews() || []; } catch (e) {}
+    const imgs = [];
+    let dateLabel = null;
+    for (let i = 0; i < subs.length; i++) {
+      const s = subs[i];
+      if (!s) continue;
+      const cn = classNameOf(s);
+      if (cn === "UILabel" && !dateLabel) dateLabel = s;
+      else if (cn === "UIImageView") imgs.push(s);
+    }
+    if (imgs.length < 5) return null;
+    if (id === null) {
+      id = "" + (++clockSeq);
+      try { v.setAccessibilityLabel_("AnimeClock:" + id); } catch (e) {}
+    }
+    return { id: id, view: v, slots: [imgs[0], imgs[1], imgs[2], imgs[3]], colon: imgs[4],
+             dateLabel: dateLabel, lastTime: null, size: null, stockHidden: false,
+             swept: false, bornTick: tickCount };
+  }
+
+  // match the view to its entry through the accessibility label; adopt or drop a stray view
+  function entryFor(v) {
+    let id = null;
+    try {
+      const l = v.accessibilityLabel();
+      if (typeof l === "string" && l.indexOf("AnimeClock:") === 0) id = l.slice(11);
+    } catch (e) {}
+    if (id !== null) {
+      for (let j = 0; j < clocks.length; j++) if (clocks[j] && clocks[j].id === id) return clocks[j];
+    }
+    const c = adoptClock(v, id);
+    if (c) { clocks.push(c); return c; }
+    try { v.removeFromSuperview(); } catch (e) {} // not ours in a usable state
+    return null;
+  }
+
+  function pruneDead() {
+    // iOS 27 keeps making new date views: entries whose view left the window go away
+    for (let i = clocks.length - 1; i >= 0; i--) {
+      const c = clocks[i];
+      if (!c || !c.view) { clocks.splice(i, 1); continue; }
+      if (tickCount - (c.bornTick || 0) < 30) continue;
+      let inWin = false;
+      try { inWin = !!c.view.call("window"); } catch (e) {}
+      if (!inWin) {
+        try { c.view.removeFromSuperview(); } catch (e) {}
+        clocks.splice(i, 1);
+      }
+    }
+  }
+
+  function refreshClock(c) {
+    if (!c || !c.view) return null;
+    if (!cfg.enabled) { try { c.view.setHidden_(true); } catch (e) {} return c; }
+    try { c.view.setHidden_(false); } catch (e) {}
+
+    let par = null;
+    try { par = c.view.call("superview"); } catch (e) {}
+    if (par) {
+      let size = null;
+      try { const b = par.bounds(); size = Math.round(b[2]) + "x" + Math.round(b[3]); } catch (e) {}
+      if (size !== null && size !== c.size) {
+        c.size = size;
+        try { const b = par.bounds(); c.view.setFrame_([0, 0, b[2], b[3]]); } catch (e) {}
+        layoutClock(c);
+      }
+    }
+    if (cfg.hideSystem && spritesReady(c)) {
+      if (!c.stockHidden && par) { c.stockHidden = hideStockTime(par); if (c.stockHidden) say("stock clock hidden"); }
+      if (!c.swept) { sweepSystem(); c.swept = true; }
+    }
+    updateClock(c, false);
+    return c;
+  }
+
+  function clockFor(host) {
+    if (!cfg.enabled) return null;
+    // our clock somewhere under this view already? (viewWithTag: searches the whole subtree)
+    let v = null;
+    try { v = host.viewWithTag_(TAG); } catch (e) {}
+    if (v) {
+      const c = entryFor(v);
+      if (c) return refreshClock(c);
+      // a stray view was dropped: fall through and make a new one
+    }
+    if (clocks.length >= 30) { pruneDead(); if (clocks.length >= 20) clocks.splice(0, clocks.length - 20); }
+    const target = findMount(host) || host;
+    const c = makeClock(target);
+    if (!c) return null;
+    clocks.push(c);
+    after(0.4, function () { for (let k = 0; k < CHARS.length; k++) requestChar(CHARS[k]); });
+    return refreshClock(c);
   }
 
   function relayoutAll() {
@@ -401,7 +554,9 @@
     try { b = c.view.bounds(); } catch (e) { return; }
     const W = b[2], H = b[3];
     if (!W || !H) return;
-    const h = cfg.digitSize;
+    let h = cfg.digitSize;
+    if (H > 4 && h > H - 4) h = H - 4; // the clock fits its mount
+    if (h < 24) h = 24;
     const dw = Math.round(h * aspect), cw = Math.round(h * colonAspect);
     const gap = Math.max(2, Math.round(h * 0.03));
     const totalW = 4 * dw + cw + 4 * gap;
@@ -488,9 +643,9 @@
   }
 
   // ---------------- hiding the stock clock ----------------
-  // Everything the date view holds besides our clock (stock time glyphs, the date label), plus the text
-  // views beside it - hidden and alpha 0, not removed (Apple's layout still uses them). From AniTime-Source.
-  function hideStockTime(host) {
+  // The mount's own content (stock glyphs), plus text views beside it - hidden and alpha 0,
+  // not removed (Apple's layout still uses them). Never touches a view holding our clock.
+  function hideStockTime(mount) {
     let any = false;
     function isText(name) {
       return name.indexOf("ImageView") >= 0 || name.indexOf("Label") >= 0 ||
@@ -507,38 +662,34 @@
       const list = subsOf(v);
       for (let i = 0; i < list.length; i++) {
         const ch = list[i];
-        if (!ch || !notOurs(ch) || isHostView(ch)) continue;
+        if (!ch || isProtectedView(ch)) continue;
         if (isText(classNameOf(ch))) { hide(ch); any = true; }
         hideTextBelow(ch, depth + 1);
       }
     }
     try {
-      const subs = subsOf(host);
+      const subs = subsOf(mount);
       for (let i = 0; i < subs.length; i++) {
-        if (!subs[i] || !notOurs(subs[i])) continue;
+        if (!subs[i] || isProtectedView(subs[i])) continue;
         hide(subs[i]); any = true;
       }
-      for (let i = 0; i < subs.length; i++) {
-        if (subs[i] && notOurs(subs[i])) hideTextBelow(subs[i], 1);
-      }
-      // neighbors: the stock date and time can sit beside the date view rather than in it
+      // neighbors: the stock date can sit beside the mount rather than in it
       let parent = null;
-      try { parent = host.call("superview"); } catch (e) {}
+      try { parent = mount.call("superview"); } catch (e) {}
       const sibs = parent ? subsOf(parent) : [];
       for (let i = 0; i < sibs.length; i++) {
         const v = sibs[i];
-        if (!v || sameView(v, host) || !notOurs(v) || isHostView(v)) continue;
+        if (!v || isProtectedView(v)) continue;
         if (isText(classNameOf(v))) { hide(v); any = true; continue; }
         const inner = subsOf(v);
         for (let k = 0; k < inner.length; k++) {
-          if (inner[k] && notOurs(inner[k]) && !isHostView(inner[k]) && isText(classNameOf(inner[k]))) { hide(inner[k]); any = true; }
+          if (inner[k] && !isProtectedView(inner[k]) && isText(classNameOf(inner[k]))) { hide(inner[k]); any = true; }
         }
       }
     } catch (e) {}
     return any;
   }
 
-  // The clock classes from AnimeClock 4.4.0, for the cases the date view does not hold the clock.
   const SWEEP_CLASSES = ["SBFLockScreenDateView", "SBFLockScreenTimeView", "SBDLockScreenDigitalClockView", "CSProminentTimeView", "CSProminentDisplayView"];
   function sweepSystem() {
     if (!cfg.hideSystem) return;
@@ -547,17 +698,14 @@
       try { arr = views(SWEEP_CLASSES[n]); } catch (e) {}
       if (!arr || !arr.length) continue;
       for (let i = 0; i < arr.length; i++) {
-        const v = arr[i];
-        if (!v || isProtectedView(v)) continue;
-        hideRec(v, 0);
+        if (isProtectedView(arr[i])) continue; // holds our clock: never hide
+        hideRec(arr[i], 0);
       }
     }
   }
   function hideRec(v, depth) {
     if (!v || depth > 3) return;
     if (isProtectedView(v)) return;
-    let t = null; try { t = v.tag(); } catch (e) {}
-    if (t === TAG) return;
     try { v.setHidden_(true); } catch (e) {}
     try { v.setAlpha_(0); } catch (e) {}
     let subs = [];
@@ -585,55 +733,6 @@
       clockFor(host);
     } catch (e) { say("step: " + e); }
   }
-  function clockFor(host) {
-    let c = null;
-    const i = clockIndexFor(host);
-    if (i < 0) {
-      // a clock already on this host? (proxy identity is not guaranteed - ask the host itself)
-      let existing = null;
-      try { existing = host.viewWithTag_(TAG); } catch (e) {}
-      if (existing) {
-        for (let j = 0; j < clocks.length; j++) {
-          if (sameView(clocks[j].view, existing)) return clocks[j];
-        }
-        try { existing.removeFromSuperview(); } catch (e) {} // orphaned view: drop and rebuild
-      }
-      // wait for a real layout: a host with no size yet would place the clock nowhere
-      let b0 = null;
-      try { b0 = host.bounds(); } catch (e) {}
-      if (!b0 || b0[2] < 40 || b0[3] < 40) return null;
-      if (clocks.length >= 8) return null;
-      c = makeClock(host);
-      if (!c) return null;
-      clocks.push(c);
-      say("clock on " + classNameOf(host) + " " + Math.round(b0[2]) + "x" + Math.round(b0[3]) + " (" + clocks.length + ")");
-      after(0.4, function () { for (let k = 0; k < CHARS.length; k++) requestChar(CHARS[k]); });
-    } else {
-      c = clocks[i];
-    }
-    if (!cfg.enabled) { try { c.view.setHidden_(true); } catch (e) {} return c; }
-    try { c.view.setHidden_(false); } catch (e) {}
-
-    let size = null;
-    try { const b = host.bounds(); size = b[2] + "x" + b[3]; } catch (e) {}
-    const resized = size !== null && size !== c.size;
-    if (resized) {
-      c.size = size;
-      try { c.view.setFrame_(host.bounds()); } catch (e) {}
-      layoutClock(c);
-    }
-    // hide the stock clock only once our own sprites are actually on the views
-    if (cfg.hideSystem && spritesReady(c)) {
-      if (!c.stockHidden) { c.stockHidden = hideStockTime(host); if (c.stockHidden) say("stock clock hidden"); }
-      if (!c.swept) { sweepSystem(); c.swept = true; }
-    }
-    updateClock(c, false);
-    return c;
-  }
-  function clockIndexFor(host) {
-    for (let i = 0; i < clocks.length; i++) if (sameView(clocks[i].host, host)) return i;
-    return -1;
-  }
 
   function safeHook(clsName, selName, cb) {
     try {
@@ -655,11 +754,12 @@
 
   // ---------------- the minute tick ----------------
   let noLiveTicks = 0;
-  let tickCount = 0;
+  let liveDbgDone = false;
   every(1, function () {
     try {
       tickCount++;
       if (!cfg.enabled) return;
+      if (tickCount % 5 === 0) pruneDead();
       let anyLive = false, anyReady = false;
       for (let i = 0; i < clocks.length; i++) {
         const c = clocks[i];
@@ -682,18 +782,24 @@
           if (switchOn) { try { if (c.view.call("isHidden")) c.view.setHidden_(false); } catch (e) {} }
           if (c.lastTime !== t) changed = true;
           updateClock(c, true);
+          if (!liveDbgDone && anyReady) {
+            liveDbgDone = true;
+            try {
+              const f = c.view.frame();
+              say("dbg live hidden=" + !!c.view.call("isHidden") + " frame=" +
+                  Math.round(f[0]) + "," + Math.round(f[1]) + " " + Math.round(f[2]) + "x" + Math.round(f[3]));
+            } catch (e) {}
+          }
         } catch (e) { say("tick: " + e); }
       }
       for (let k = 0; k < 4; k++) requestChar(t.charAt(k));
       requestChar("colon");
-      // every 10 s ask for every sprite again: after a respring the network needs a minute,
-      // and a sprite that failed twice used to be gone for good
       if (tickCount % 10 === 0) { for (let k = 0; k < CHARS.length; k++) requestChar(CHARS[k]); }
       if (changed && cfg.hideSystem && anyReady) sweepSystem();
     } catch (e) { say("every: " + e); }
   });
 
-  // If the layout hooks never fire (the date view renamed or reshaped), find a host once a second.
+  // If the layout hooks never fire, find a host once every other second.
   let hostMissLogged = 0;
   function tryFallbackHost() {
     const order = ["SBFLockScreenDateView", "SBFLockScreenTimeView", "SBDLockScreenDigitalClockView", "CSProminentTimeView", "CSProminentDisplayView"];
@@ -703,7 +809,7 @@
       if (!arr || !arr.length) continue;
       for (let i = 0; i < arr.length; i++) {
         const v = arr[i];
-        if (!v) continue;
+        if (!v || isProtectedView(v)) continue;
         let inWin = false, hdn = false;
         try { inWin = !!v.call("window"); } catch (e) {}
         if (!inWin) continue;
@@ -713,7 +819,6 @@
         if (c) { say("fallback host: " + order[n]); return; }
       }
     }
-    // nothing found for ~20 s: say so once - the log says which classes were seen
     if (!hostMissLogged && tickCount > 20) {
       hostMissLogged = 1;
       const seen = [];
@@ -734,7 +839,6 @@
       for (const k in failed) delete failed[k];
       queue.length = 0;
       aspect = 0.45; colonAspect = 0.23;
-      // drop the old pack's sprites from the views until the new one loads
       for (let i = 0; i < clocks.length; i++) {
         const c = clocks[i];
         if (!c || !c.view) continue;
@@ -774,6 +878,6 @@
   readCfg();
   let devInfo = "";
   try { devInfo = device.model + " iOS " + device.system + " " + device.width + "x" + device.height; } catch (e) {}
-  say("5.0.1 started" + (devInfo ? " on " + devInfo : ""));
+  say("5.0.2 started" + (devInfo ? " on " + devInfo : ""));
   // no heavy work at load: sprites load lazily after the first layout, one per runloop tick
 })();
