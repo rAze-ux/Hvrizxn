@@ -6,11 +6,11 @@
    "id": "hvrizxn.animeclock",
    "name": "Anime Clock",
    "version": "5.0.0",
-   "author": "rAze-ux (sprites: AniTime6 by physmathdev)",
-   "description": "Аниме-часы AniTime: кадры вшиты на этапе сборки, без сети и без respring",
+   "author": "rAze-ux",
+   "description": "Аниме-часы AniTime 1.0.3 на экране блокировки: живая GIF-анимация спрайтов (нативная + раскадровка в JS), дата, 12/24 ч, кэш спрайтов на диск. Объединение AnimeClock 4.4.0 и AniTime-Source 1.0.3.",
    "section": "Clock",
    "file": "packages/hvrizxn.animeclock-5.0.0.json",
-   "sha256": "c8f97e30d5e889f1e44ea5c459c98c03f70fa370ad19019d05333881017d063c"
+   "sha256": "0ab735eddc4199b0482ea5210db42fc44acde275d2d39f0a889a71525f28d486"
   },
   {
    "id": "hvrizxn.cylinder",
